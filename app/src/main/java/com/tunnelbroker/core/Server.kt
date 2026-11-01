@@ -1,0 +1,162 @@
+package com.tunnelbroker.core
+
+import android.util.Log
+import com.tunnelbroker.data.ProxyCfg
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * SOCKS5-сервер на loopback. Каждое входящее соединение — задача в пуле:
+ * handshake с клиентом, выбор upstream через [router], handshake с upstream, затем перекачка.
+ */
+class Server(
+    private val router: Router,
+    private val onConnection: (host: String?, proxy: ProxyCfg?) -> Unit = { _, _ -> },
+) {
+    @Volatile private var socket: ServerSocket? = null
+    @Volatile private var running = false
+    private var acceptor: Thread? = null
+    private var pool: ExecutorService? = null
+    private val seq = AtomicInteger(0)
+    private val inFlight = AtomicInteger(0)
+
+    val isRunning: Boolean get() = running
+    val connectionCount: Int get() = inFlight.get()
+
+    /** Идемпотентен: повторный вызов при живом сервере ничего не делает. */
+    fun start(port: Int): Boolean {
+        if (running) return true
+        val ss = try {
+            ServerSocket().apply {
+                reuseAddress = true
+                // Только loopback: наружу не светимся, разрешений сверх INTERNET не нужно.
+                bind(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 64)
+            }
+        } catch (e: IOException) {
+            Log.e(TAG, "bind $port failed: ${e.message}")
+            return false
+        }
+        socket = ss
+        running = true
+        pool = Executors.newCachedThreadPool { r ->
+            Thread(r, "tb-conn-${seq.incrementAndGet()}").apply { isDaemon = true }
+        }
+        acceptor = Thread({ acceptLoop(ss) }, "tb-accept").apply {
+            isDaemon = true
+            start()
+        }
+        Log.d(TAG, "listening on 127.0.0.1:$port")
+        return true
+    }
+
+    fun stop() {
+        running = false
+        runCatching { socket?.close() }
+        socket = null
+        acceptor?.interrupt()
+        acceptor = null
+        pool?.shutdownNow()
+        pool = null
+    }
+
+    private fun acceptLoop(ss: ServerSocket) {
+        while (running) {
+            val client = try {
+                ss.accept()
+            } catch (e: IOException) {
+                if (running) Log.w(TAG, "accept failed: ${e.message}")
+                break
+            }
+            val p = pool ?: break
+            inFlight.incrementAndGet()
+            p.execute { handle(client) }
+        }
+    }
+
+    private fun handle(client: Socket) {
+        var host: String? = null
+        var proxy: ProxyCfg? = null
+        try {
+            client.soTimeout = HANDSHAKE_TIMEOUT_MS
+            client.tcpNoDelay = true
+            val cin = client.getInputStream()
+            val cout = client.getOutputStream()
+
+            if (!Socks5.readGreeting(cin)) {
+                cout.write(byteArrayOf(Socks5.VERSION.toByte(), Socks5.METHOD_NONE_ACCEPTABLE.toByte()))
+                cout.flush()
+                return
+            }
+            cout.write(byteArrayOf(Socks5.VERSION.toByte(), Socks5.METHOD_NO_AUTH.toByte()))
+            cout.flush()
+
+            val target = Socks5.readRequest(cin)
+            host = target.host
+            proxy = router.pick(if (target.isIp) null else target.host)
+            onConnection(host, proxy)
+
+            if (proxy == null) {
+                Socks5.writeReply(cout, Socks5.REP_GENERAL_FAILURE)
+                Log.d(TAG, "$host:${target.port} -> no proxy available")
+                return
+            }
+
+            val upstream = Socket()
+            try {
+                upstream.tcpNoDelay = true
+                upstream.connect(InetSocketAddress(proxy.host, proxy.port), HANDSHAKE_TIMEOUT_MS)
+                upstream.soTimeout = HANDSHAKE_TIMEOUT_MS
+                Socks5.connectUpstream(
+                    upstream.getInputStream(), upstream.getOutputStream(), target, HANDSHAKE_TIMEOUT_MS,
+                )
+            } catch (e: Socks5Exception) {
+                upstream.close()
+                Socks5.writeReply(cout, e.rep)
+                Log.d(TAG, "$host:${target.port} -> ${proxy.label} refused rep=${e.rep}")
+                return
+            } catch (e: IOException) {
+                upstream.close()
+                Socks5.writeReply(cout, Socks5.REP_NETWORK_UNREACHABLE)
+                Log.d(TAG, "$host:${target.port} -> ${proxy.label} unreachable: ${e.message}")
+                return
+            }
+
+            upstream.soTimeout = 0
+            client.soTimeout = 0
+            Socks5.writeReply(cout, Socks5.REP_SUCCESS)
+            pump(client, upstream)
+        } catch (e: Socks5Exception) {
+            runCatching { Socks5.writeReply(client.getOutputStream(), e.rep) }
+            Log.d(TAG, "handshake reject rep=${e.rep}: ${e.message}")
+        } catch (e: Throwable) {
+            Log.d(TAG, "conn closed: ${e.message}")
+        } finally {
+            inFlight.decrementAndGet()
+            runCatching { client.close() }
+        }
+    }
+
+    /** Два направления, буфер 16 КБ. EOF одной стороны → shutdownOutput другой. */
+    private fun pump(a: Socket, b: Socket) {
+        val t1 = Thread {
+            runCatching { a.getInputStream().copyTo(b.getOutputStream(), PUMP_BUFFER) }
+            runCatching { b.shutdownOutput() }
+        }.apply { isDaemon = true; start() }
+        runCatching { b.getInputStream().copyTo(a.getOutputStream(), PUMP_BUFFER) }
+        runCatching { a.shutdownOutput() }
+        runCatching { t1.join(1_000) }
+        runCatching { b.close() }
+    }
+
+    private companion object {
+        const val TAG = "tb-server"
+        const val HANDSHAKE_TIMEOUT_MS = 10_000
+        const val PUMP_BUFFER = 16 * 1024
+    }
+}

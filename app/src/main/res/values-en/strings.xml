@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TunnelBroker</string>
+
+    <string name="tab_status">Status</string>
+    <string name="tab_rules">Rules</string>
+    <string name="tab_proxies">Proxies</string>
+
+    <string name="state_on">Connected</string>
+    <string name="state_off">Off</string>
+    <string name="state_no_proxy">No proxy available</string>
+    <string name="state_no_proxies">Add at least one proxy</string>
+    <string name="action_start">Turn on</string>
+    <string name="action_stop">Turn off</string>
+    <string name="active_proxy">Active: %1$s · %2$d ms</string>
+    <string name="latency_ms">%1$d ms</string>
+    <string name="active_none">Active: —</string>
+    <string name="listen_port">Local port: %1$d</string>
+    <string name="connections">Connections: %1$d</string>
+    <string name="error_port">Port %1$d is busy</string>
+    <string name="start_on_boot">Start on boot</string>
+    <string name="battery_hint">If the service stops in the background, allow autostart in system settings</string>
+    <string name="battery_settings">Battery settings</string>
+    <string name="check_now">Check proxies</string>
+
+    <string name="proxies_title">Proxies</string>
+    <string name="proxies_empty">Empty. Add an upstream SOCKS5 proxy.</string>
+    <string name="proxy_primary">Primary</string>
+    <string name="proxy_secondary">Secondary</string>
+    <string name="proxy_add">Add proxy</string>
+    <string name="proxy_edit">Edit proxy</string>
+    <string name="proxy_label">Name</string>
+    <string name="proxy_host">Host</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_delete">Delete</string>
+    <string name="proxy_make_primary">Make primary</string>
+    <string name="proxy_make_secondary">Make secondary</string>
+    <string name="proxy_remove_primary">Clear primary</string>
+    <string name="proxy_latency_unknown">—</string>
+    <string name="proxy_up">up</string>
+    <string name="proxy_down">down</string>
+
+    <string name="rules_title">Rules</string>
+    <string name="rules_empty">No rules. All traffic goes through the active proxy.</string>
+    <string name="rule_add">Add rule</string>
+    <string name="rule_edit">Edit rule</string>
+    <string name="rule_domain">Domain</string>
+    <string name="rule_domain_hint">example.com or *.example.com</string>
+    <string name="rule_proxy">Via proxy</string>
+    <string name="rule_missing_proxy">proxy removed</string>
+    <string name="rule_delete">Delete</string>
+    <string name="rule_up">Up</string>
+    <string name="rule_down">Down</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="listen_port_label">Local server port</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="err_empty_host">Enter a host</string>
+    <string name="err_empty_label">Enter a name</string>
+    <string name="err_port_range">Port must be 1–65535</string>
+    <string name="err_listen_port_range">Port must be 1024–65535</string>
+    <string name="err_empty_domain">Enter a domain</string>
+    <string name="err_duplicate_domain">This rule already exists</string>
+    <string name="err_no_proxy">Add a proxy first</string>
+    <string name="err_duplicate_proxy">Proxy %1$s:%2$d already exists</string>
+
+    <string name="notif_channel">Tunnel status</string>
+    <string name="notif_channel_desc">Active proxy and tunnel controls</string>
+    <string name="notif_active">Active: %1$s · port %2$d</string>
+    <string name="notif_no_proxies">No proxies configured</string>
+    <string name="notif_no_available">No proxy available</string>
+    <string name="action_open">Open</string>
+    <string name="cd_toggle">Turn the tunnel on or off</string>
+</resources>

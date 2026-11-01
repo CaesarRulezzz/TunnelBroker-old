@@ -1,0 +1,48 @@
+package com.tunnelbroker.core
+
+import com.tunnelbroker.data.Config
+import com.tunnelbroker.data.ProxyCfg
+
+/**
+ * Правило домена → прокси, иначе активный прокси failover-группы.
+ *
+ * [isKnownDown] — прокси, про который проба уже сказала «лежит». Правило на такого
+ * не применяется: домен уходит в failover-группу (резерв прописан в требованиях).
+ * Про ещё не опрошенный прокси isKnownDown = false — пробуем его, а не отбрасываем.
+ */
+class Router(
+    @Volatile private var config: Config,
+    @Volatile private var activeFailoverId: String? = null,
+    private val isKnownDown: (String) -> Boolean = { false },
+) {
+    fun update(config: Config) {
+        this.config = config
+    }
+
+    fun updateActive(id: String?) {
+        activeFailoverId = id
+    }
+
+    fun pick(host: String?): ProxyCfg? {
+        val cfg = config
+        val byId = cfg.proxies.associateBy { it.id }
+        val ruleId = host?.let { Rules.match(it, cfg.rules) }
+        if (ruleId != null && !isKnownDown(ruleId)) byId[ruleId]?.let { return it }
+        val activeId = activeFailoverId ?: cfg.failover.primaryId ?: cfg.failover.secondaryId
+        return activeId?.let { byId[it] }
+            ?: byId[cfg.failover.primaryId]
+            ?: byId[cfg.failover.secondaryId]
+            ?: cfg.proxies.firstOrNull()
+    }
+
+    /** Порядок приоритета для failover: primary, secondary, затем остальные (стабильно по списку). */
+    fun failoverOrder(): List<String> {
+        val cfg = config
+        val known = cfg.proxies.map { it.id }.toSet()
+        val order = ArrayList<String>(known.size)
+        cfg.failover.primaryId?.takeIf { it in known }?.let { order += it }
+        cfg.failover.secondaryId?.takeIf { it in known && it !in order }?.let { order += it }
+        for (p in cfg.proxies) if (p.id !in order) order += p.id
+        return order
+    }
+}

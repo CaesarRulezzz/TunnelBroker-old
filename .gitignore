@@ -1,6 +1,8 @@
 .gradle/
-.gradle-home/
 build/
 local.properties
 *.iml
 .idea/
+.kotlin/
+*.log
+.android-sdk/

@@ -1,0 +1,192 @@
+package com.tunnelbroker.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.tunnelbroker.R
+import com.tunnelbroker.core.EngineState
+import com.tunnelbroker.core.ProxyStatus
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun StatusScreen(
+    state: EngineState,
+    onToggle: () -> Unit,
+    onCheck: () -> Unit,
+    onBatterySettings: () -> Unit,
+    onStartOnBootChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val headline = when {
+        !state.running -> stringResource(R.string.state_off)
+        state.proxies.isEmpty() -> stringResource(R.string.state_no_proxies)
+        !state.anyUp -> stringResource(R.string.state_no_proxy)
+        else -> stringResource(R.string.state_on)
+    }
+    val scale by animateFloatAsState(if (state.running) 1f else 0.94f, label = "toggleScale")
+    val buttonColor by animateColorAsState(
+        if (state.running) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.secondaryContainer,
+        label = "toggleColor",
+    )
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+        )
+
+        FilledTonalButton(
+            onClick = onToggle,
+            enabled = state.proxies.isNotEmpty() || state.running,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .scale(scale),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = buttonColor),
+        ) {
+            Text(
+                text = stringResource(if (state.running) R.string.action_stop else R.string.action_start),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+
+        VSpace(20)
+        SectionCard {
+            LabeledValue(
+                stringResource(R.string.listen_port, state.port),
+                stringResource(R.string.connections, state.connections),
+            )
+            VSpace(8)
+            LabeledValue(
+                label = stringResource(R.string.tab_status),
+                value = state.activeLabel?.let { label ->
+                    val latency = state.proxies.firstOrNull { it.id == state.activeId }?.latencyMs ?: -1
+                    if (latency >= 0) stringResource(R.string.active_proxy, label, latency)
+                    else stringResource(R.string.active_proxy, label, 0)
+                } ?: stringResource(R.string.active_none),
+            )
+            if (state.portBusy) {
+                VSpace(8)
+                Text(
+                    stringResource(R.string.error_port, state.port),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        if (state.proxies.isNotEmpty()) {
+            VSpace(12)
+            SectionCard {
+                for (p in state.proxies) ProxyRow(p, showActive = true)
+                VSpace(4)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onCheck) { Text(stringResource(R.string.check_now)) }
+                }
+            }
+        }
+
+        VSpace(12)
+        SectionCard {
+            ToggleRow(
+                title = stringResource(R.string.start_on_boot),
+                checked = state.config.startOnBoot,
+                onCheckedChange = onStartOnBootChange,
+            )
+            VSpace(4)
+            Text(
+                text = stringResource(R.string.battery_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onBatterySettings) { Text(stringResource(R.string.battery_settings)) }
+            }
+        }
+
+        if (state.running && !state.anyUp) {
+            VSpace(16)
+            LoadingIndicator(modifier = Modifier.size(32.dp))
+        }
+        VSpace(24)
+        Box(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(up = p.up, probed = p.latencyMs >= 0)
+        HSpace(10)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = p.label.ifEmpty { p.id },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = if (p.up) stringResource(R.string.proxy_up) else stringResource(R.string.proxy_down),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showActive && p.isActive) {
+            Text(
+                text = "●",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        if (p.latencyMs >= 0 && p.up) {
+            HSpace(8)
+            Text(
+                text = stringResource(R.string.latency_ms, p.latencyMs),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

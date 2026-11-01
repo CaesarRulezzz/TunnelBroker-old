@@ -1,0 +1,18 @@
+package com.tunnelbroker
+
+import android.app.Application
+import com.tunnelbroker.core.ProxyEngine
+import com.tunnelbroker.data.ConfigStore
+
+class App : Application() {
+    lateinit var store: ConfigStore
+        private set
+    lateinit var engine: ProxyEngine
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        store = ConfigStore(this)
+        engine = ProxyEngine(store)
+    }
+}

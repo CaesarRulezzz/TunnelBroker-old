@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TunnelBroker</string>
+
+    <string name="tab_status">Статус</string>
+    <string name="tab_rules">Правила</string>
+    <string name="tab_proxies">Прокси</string>
+
+    <string name="state_on">Подключено</string>
+    <string name="state_off">Выключено</string>
+    <string name="state_no_proxy">Нет доступных прокси</string>
+    <string name="state_no_proxies">Добавьте хотя бы один прокси</string>
+    <string name="action_start">Включить</string>
+    <string name="action_stop">Выключить</string>
+    <string name="active_proxy">Активный: %1$s · %2$d мс</string>
+    <string name="latency_ms">%1$d мс</string>
+    <string name="active_none">Активный: —</string>
+    <string name="listen_port">Локальный порт: %1$d</string>
+    <string name="connections">Соединений: %1$d</string>
+    <string name="error_port">Не удалось занять порт %1$d</string>
+    <string name="start_on_boot">Запускать при загрузке</string>
+    <string name="battery_hint">Если сервис останавливается в фоне — разрешите автозапуск в настройках системы</string>
+    <string name="battery_settings">Настройки батареи</string>
+    <string name="check_now">Проверить прокси</string>
+
+    <string name="proxies_title">Прокси</string>
+    <string name="proxies_empty">Пока пусто. Добавьте upstream SOCKS5-прокси.</string>
+    <string name="proxy_primary">Основной</string>
+    <string name="proxy_secondary">Резервный</string>
+    <string name="proxy_add">Добавить прокси</string>
+    <string name="proxy_edit">Изменить прокси</string>
+    <string name="proxy_label">Название</string>
+    <string name="proxy_host">Хост</string>
+    <string name="proxy_port">Порт</string>
+    <string name="proxy_delete">Удалить</string>
+    <string name="proxy_make_primary">Сделать основным</string>
+    <string name="proxy_make_secondary">Сделать резервным</string>
+    <string name="proxy_remove_primary">Снять основной</string>
+    <string name="proxy_latency_unknown">—</string>
+    <string name="proxy_up">доступен</string>
+    <string name="proxy_down">недоступен</string>
+
+    <string name="rules_title">Правила</string>
+    <string name="rules_empty">Правил нет. Весь трафик идёт через активный прокси.</string>
+    <string name="rule_add">Добавить правило</string>
+    <string name="rule_edit">Изменить правило</string>
+    <string name="rule_domain">Домен</string>
+    <string name="rule_domain_hint">example.com или *.example.com</string>
+    <string name="rule_proxy">Через прокси</string>
+    <string name="rule_missing_proxy">прокси удалён</string>
+    <string name="rule_delete">Удалить</string>
+    <string name="rule_up">Выше</string>
+    <string name="rule_down">Ниже</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="listen_port_label">Порт локального сервера</string>
+    <string name="save">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete">Удалить</string>
+    <string name="err_empty_host">Укажите хост</string>
+    <string name="err_empty_label">Укажите название</string>
+    <string name="err_port_range">Порт должен быть 1–65535</string>
+    <string name="err_listen_port_range">Порт должен быть 1024–65535</string>
+    <string name="err_empty_domain">Укажите домен</string>
+    <string name="err_duplicate_domain">Такое правило уже есть</string>
+    <string name="err_no_proxy">Сначала добавьте прокси</string>
+    <string name="err_duplicate_proxy">Прокси %1$s:%2$d уже есть</string>
+
+    <string name="notif_channel">Состояние туннеля</string>
+    <string name="notif_channel_desc">Активный прокси и управление туннелем</string>
+    <string name="notif_active">Активный: %1$s · порт %2$d</string>
+    <string name="notif_no_proxies">Прокси не настроены</string>
+    <string name="notif_no_available">Нет доступных прокси</string>
+    <string name="action_open">Открыть</string>
+    <string name="cd_toggle">Включить или выключить туннель</string>
+</resources>
