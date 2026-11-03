@@ -72,7 +72,7 @@ class ProxyEngine(private val store: ConfigStore) {
         scheduler?.shutdownNow()
         scheduler = null
         server.stop()
-        _state.value = EngineState(running = false, port = lastConfig.listenPort)
+        publish()
     }
 
     /** Применить новый конфиг. Смена listenPort требует перезапуска — честно говорим об этом в UI. */
@@ -141,10 +141,16 @@ class ProxyEngine(private val store: ConfigStore) {
 
     private val lastLatency = HashMap<String, Long>()
 
+    /** Состояние всегда — проекция конфига и здоровья, даже когда движок не запущен:
+     *  иначе UI показывает пустые списки и правки строятся из дефолтов, затирая конфиг. */
+    init {
+        publish()
+    }
+
     @Synchronized
     private fun publish() {
         val cfg = lastConfig
-        val active = machine.active()
+        val active = if (server.isRunning) machine.active() else null
         val statuses = cfg.proxies.map { p ->
             ProxyStatus(
                 id = p.id,
