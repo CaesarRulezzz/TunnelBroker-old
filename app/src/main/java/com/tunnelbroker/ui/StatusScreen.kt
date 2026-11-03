@@ -43,6 +43,7 @@ fun StatusScreen(
     onCheck: () -> Unit,
     onBatterySettings: () -> Unit,
     onStartOnBootChange: (Boolean) -> Unit,
+    onStartOnLaunchChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -127,6 +128,12 @@ fun StatusScreen(
 
         VSpace(12)
         SectionCard {
+            ToggleRow(
+                title = stringResource(R.string.start_on_launch),
+                checked = state.config.startOnLaunch,
+                onCheckedChange = onStartOnLaunchChange,
+            )
+            VSpace(8)
             ToggleRow(
                 title = stringResource(R.string.start_on_boot),
                 checked = state.config.startOnBoot,

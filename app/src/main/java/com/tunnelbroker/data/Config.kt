@@ -31,6 +31,7 @@ data class Config(
     val localUser: String = "",
     val localPass: String = "",
     val startOnBoot: Boolean = false,
+    val startOnLaunch: Boolean = false,
     val proxies: List<ProxyCfg> = emptyList(),
     val failover: FailoverCfg = FailoverCfg(),
     val rules: List<RuleCfg> = emptyList(),
@@ -65,6 +66,7 @@ fun Config.toJson(): String {
         .put("localUser", localUser)
         .put("localPass", localPass)
         .put("startOnBoot", startOnBoot)
+        .put("startOnLaunch", startOnLaunch)
         .put("proxies", proxiesJson)
         .put("rules", rulesJson)
         .put("failover", failoverJson)
@@ -81,6 +83,7 @@ fun configFromJson(raw: String?): Config {
         Config(
             listenPort = j.optInt("listenPort", 1080),
             startOnBoot = j.optBoolean("startOnBoot", false),
+            startOnLaunch = j.optBoolean("startOnLaunch", false),
             localUser = j.optString("localUser"),
             localPass = j.optString("localPass"),
             proxies = j.optJSONArray("proxies").mapObjects {

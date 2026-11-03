@@ -19,6 +19,7 @@
     <string name="connections">Соединений: %1$d</string>
     <string name="error_port">Не удалось занять порт %1$d</string>
     <string name="start_on_boot">Запускать при загрузке</string>
+    <string name="start_on_launch">Включать туннель при открытии приложения</string>
     <string name="battery_hint">Если сервис останавливается в фоне — разрешите автозапуск в настройках системы</string>
     <string name="battery_settings">Настройки батареи</string>
     <string name="check_now">Проверить прокси</string>

@@ -19,6 +19,7 @@
     <string name="connections">Connections: %1$d</string>
     <string name="error_port">Port %1$d is busy</string>
     <string name="start_on_boot">Start on boot</string>
+    <string name="start_on_launch">Start the tunnel when the app opens</string>
     <string name="battery_hint">If the service stops in the background, allow autostart in system settings</string>
     <string name="battery_settings">Battery settings</string>
     <string name="check_now">Check proxies</string>

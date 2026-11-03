@@ -18,6 +18,7 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,14 @@ private fun AppRoot(engine: ProxyEngine) {
     val state by engine.state.collectAsState()
     val context = LocalContext.current
     var tab by remember { mutableStateOf(Tab.Status) }
+
+    // «Включать при открытии»: один заход на старте экрана, без опроса. Если сервис
+    // уже жив (START_STICKY), повторный start ничего не ломает — onStartCommand идемпотентен.
+    LaunchedEffect(Unit) {
+        if (state.config.startOnLaunch && !state.running && state.config.proxies.isNotEmpty()) {
+            ProxyService.start(context)
+        }
+    }
 
     // POST_NOTIFICATIONS спрашиваем при первом включении; отказ не мешает туннелю.
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -102,6 +111,7 @@ private fun AppRoot(engine: ProxyEngine) {
                     )
                 },
                 onStartOnBootChange = { on -> engine.updateConfig(state.config.copy(startOnBoot = on)) },
+                onStartOnLaunchChange = { on -> engine.updateConfig(state.config.copy(startOnLaunch = on)) },
                 modifier = modifier,
             )
 
