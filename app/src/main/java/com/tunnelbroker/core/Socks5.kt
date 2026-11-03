@@ -9,10 +9,12 @@ data class Target(val host: String, val port: Int, val isIp: Boolean)
 
 class Socks5Exception(val rep: Int, message: String) : Exception(message)
 
+/** SOCKS5 по RFC 1928 + логин/пароль по RFC 1929 — и со стороны сервера, и со стороны клиента. */
 object Socks5 {
     const val VERSION = 0x05
 
     const val METHOD_NO_AUTH = 0x00
+    const val METHOD_USERPASS = 0x02
     const val METHOD_NONE_ACCEPTABLE = 0xFF
 
     const val CMD_CONNECT = 0x01
@@ -32,16 +34,63 @@ object Socks5 {
     const val REP_ATYP_NOT_SUPPORTED = 0x08
 
     /**
-     * Читает приветствие клиента. Возвращает true, если выбран no-auth
-     * (ответ `05 00` шлёт вызывающий), false — методов не предложено (`05 FF`).
+     * Читает приветствие клиента. Возвращает выбранный метод: [METHOD_NO_AUTH] или
+     * [METHOD_USERPASS]. При [requireAuth] no-auth не принимаем, даже если клиент его
+     * предложил, — иначе пароль на локальном прокси был бы просто вывеской.
+     * [METHOD_NONE_ACCEPTABLE] — подходящего метода клиент не предложил (ответ шлёт вызывающий).
      */
-    fun readGreeting(input: InputStream): Boolean {
+    fun readGreeting(input: InputStream, requireAuth: Boolean): Int {
         val ver = readByte(input)
         if (ver != VERSION) throw Socks5Exception(REP_GENERAL_FAILURE, "bad version $ver")
         val n = readByte(input)
-        if (n <= 0) return false
-        val methods = readN(input, n)
-        return methods.any { (it.toInt() and 0xFF) == METHOD_NO_AUTH }
+        if (n <= 0) return METHOD_NONE_ACCEPTABLE
+        val methods = readN(input, n).map { it.toInt() and 0xFF }
+        val want = if (requireAuth) METHOD_USERPASS else METHOD_NO_AUTH
+        return if (methods.contains(want)) want else METHOD_NONE_ACCEPTABLE
+    }
+
+    /** RFC 1929: `01 | ulen | логин | plen | пароль`. Ответ — [writeAuthReply]. */
+    fun readAuth(input: InputStream): Pair<String, String> {
+        val ver = readByte(input)
+        if (ver != 0x01) throw Socks5Exception(REP_GENERAL_FAILURE, "bad auth version $ver")
+        val ulen = readByte(input)
+        if (ulen <= 0) throw Socks5Exception(REP_NOT_ALLOWED, "empty user")
+        val user = String(readN(input, ulen), Charsets.UTF_8)
+        val pass = String(readN(input, readByte(input)), Charsets.UTF_8)
+        return user to pass
+    }
+
+    fun writeAuthReply(output: OutputStream, ok: Boolean) {
+        output.write(byteArrayOf(0x01, if (ok) 0x00 else 0x01))
+        output.flush()
+    }
+
+    /**
+     * Клиентская часть приветствия. Без логина предлагаем только no-auth; с логином — ещё и
+     * user/pass, чтобы пустить и к прокси с паролем, и к прокси без него.
+     * Бросает [Socks5Exception] при отказе.
+     */
+    fun negotiate(input: InputStream, output: OutputStream, user: String, pass: String) {
+        val methods = if (user.isEmpty()) byteArrayOf(METHOD_NO_AUTH.toByte())
+        else byteArrayOf(METHOD_NO_AUTH.toByte(), METHOD_USERPASS.toByte())
+        output.write(byteArrayOf(VERSION.toByte(), methods.size.toByte()) + methods)
+        output.flush()
+        val reply = readN(input, 2)
+        if ((reply[0].toInt() and 0xFF) != VERSION) throw Socks5Exception(REP_GENERAL_FAILURE, "upstream bad version")
+        when (reply[1].toInt() and 0xFF) {
+            METHOD_NO_AUTH -> Unit
+            METHOD_USERPASS -> {
+                if (user.isEmpty()) throw Socks5Exception(REP_NOT_ALLOWED, "upstream wants auth")
+                val u = user.toByteArray(Charsets.UTF_8)
+                val p = pass.toByteArray(Charsets.UTF_8)
+                if (u.size !in 1..255 || p.size > 255) throw Socks5Exception(REP_NOT_ALLOWED, "credentials too long")
+                output.write(byteArrayOf(0x01, u.size.toByte()) + u + byteArrayOf(p.size.toByte()) + p)
+                output.flush()
+                val status = readN(input, 2)
+                if ((status[1].toInt() and 0xFF) != 0x00) throw Socks5Exception(REP_NOT_ALLOWED, "upstream auth rejected")
+            }
+            else -> throw Socks5Exception(REP_NOT_ALLOWED, "upstream method ${reply[1].toInt() and 0xFF}")
+        }
     }
 
     /** Читает CONNECT-запрос. Всё, кроме CONNECT/известных ATYP, — [Socks5Exception] с кодом. */
@@ -66,13 +115,15 @@ object Socks5 {
         return Target(host, port, atyp != ATYP_DOMAIN)
     }
 
-    /** Клиентская сторона: приветствие + CONNECT к upstream. Бросает [Socks5Exception] при отказе. */
-    fun connectUpstream(input: InputStream, output: OutputStream, target: Target, timeoutMs: Int) {
-        output.write(byteArrayOf(VERSION.toByte(), 1, METHOD_NO_AUTH.toByte()))
-        output.flush()
-        val reply = readN(input, 2)
-        if ((reply[0].toInt() and 0xFF) != VERSION) throw Socks5Exception(REP_GENERAL_FAILURE, "upstream bad version")
-        if ((reply[1].toInt() and 0xFF) != METHOD_NO_AUTH) throw Socks5Exception(REP_NOT_ALLOWED, "upstream wants auth")
+    /** Клиентская сторона: приветствие (+пароль, если задан) и CONNECT к upstream. */
+    fun connectUpstream(
+        input: InputStream,
+        output: OutputStream,
+        target: Target,
+        user: String,
+        pass: String,
+    ) {
+        negotiate(input, output, user, pass)
 
         val req = java.io.ByteArrayOutputStream(300)
         req.write(VERSION)

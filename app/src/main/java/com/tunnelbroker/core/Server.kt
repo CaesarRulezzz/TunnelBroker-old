@@ -19,6 +19,9 @@ class Server(
     private val router: Router,
     private val onConnection: (host: String?, proxy: ProxyCfg?) -> Unit = { _, _ -> },
 ) {
+    /** Логин/пароль, которые обязан предъявить локальный клиент. null — без авторизации. */
+    @Volatile var localAuth: Pair<String, String>? = null
+
     @Volatile private var socket: ServerSocket? = null
     @Volatile private var running = false
     private var acceptor: Thread? = null
@@ -90,13 +93,24 @@ class Server(
             val cin = client.getInputStream()
             val cout = client.getOutputStream()
 
-            if (!Socks5.readGreeting(cin)) {
+            val auth = localAuth
+            val method = Socks5.readGreeting(cin, requireAuth = auth != null)
+            if (method == Socks5.METHOD_NONE_ACCEPTABLE) {
                 cout.write(byteArrayOf(Socks5.VERSION.toByte(), Socks5.METHOD_NONE_ACCEPTABLE.toByte()))
                 cout.flush()
                 return
             }
-            cout.write(byteArrayOf(Socks5.VERSION.toByte(), Socks5.METHOD_NO_AUTH.toByte()))
+            cout.write(byteArrayOf(Socks5.VERSION.toByte(), method.toByte()))
             cout.flush()
+            if (method == Socks5.METHOD_USERPASS) {
+                val (u, p) = Socks5.readAuth(cin)
+                val ok = auth != null && u == auth.first && p == auth.second
+                Socks5.writeAuthReply(cout, ok)
+                if (!ok) {
+                    Log.d(TAG, "auth rejected for user '$u'")
+                    return
+                }
+            }
 
             val target = Socks5.readRequest(cin)
             host = target.host
@@ -115,7 +129,7 @@ class Server(
                 upstream.connect(InetSocketAddress(proxy.host, proxy.port), HANDSHAKE_TIMEOUT_MS)
                 upstream.soTimeout = HANDSHAKE_TIMEOUT_MS
                 Socks5.connectUpstream(
-                    upstream.getInputStream(), upstream.getOutputStream(), target, HANDSHAKE_TIMEOUT_MS,
+                    upstream.getInputStream(), upstream.getOutputStream(), target, proxy.user, proxy.pass,
                 )
             } catch (e: Socks5Exception) {
                 upstream.close()

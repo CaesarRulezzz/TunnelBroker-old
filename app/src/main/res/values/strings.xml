@@ -32,6 +32,8 @@
     <string name="proxy_label">Название</string>
     <string name="proxy_host">Хост</string>
     <string name="proxy_port">Порт</string>
+    <string name="proxy_user">Логин (если прокси требует)</string>
+    <string name="proxy_pass">Пароль</string>
     <string name="proxy_delete">Удалить</string>
     <string name="proxy_make_primary">Сделать основным</string>
     <string name="proxy_make_secondary">Сделать резервным</string>
@@ -54,6 +56,9 @@
 
     <string name="settings_title">Настройки</string>
     <string name="listen_port_label">Порт локального сервера</string>
+    <string name="local_access">Доступ к локальному прокси</string>
+    <string name="local_user">Логин (пусто — без пароля)</string>
+    <string name="local_pass">Пароль</string>
     <string name="save">Сохранить</string>
     <string name="cancel">Отмена</string>
     <string name="delete">Удалить</string>

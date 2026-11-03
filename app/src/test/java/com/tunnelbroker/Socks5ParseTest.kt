@@ -17,15 +17,70 @@ class Socks5ParseTest {
     private fun stream(vararg b: Int) = ByteArrayInputStream(bytes(*b))
 
     @Test
-    fun greetingAcceptsNoAuth() {
-        assertTrue(Socks5.readGreeting(stream(0x05, 0x01, 0x00)))
-        assertTrue(Socks5.readGreeting(stream(0x05, 0x02, 0x02, 0x00)))
+    fun greetingWithoutAuthPicksNoAuth() {
+        assertEquals(Socks5.METHOD_NO_AUTH, Socks5.readGreeting(stream(0x05, 0x01, 0x00), requireAuth = false))
+        assertEquals(Socks5.METHOD_NO_AUTH, Socks5.readGreeting(stream(0x05, 0x02, 0x02, 0x00), requireAuth = false))
     }
 
     @Test
-    fun greetingRejectsOnlyPasswordAuth() {
-        assertFalse(Socks5.readGreeting(stream(0x05, 0x01, 0x02)))
-        assertFalse(Socks5.readGreeting(stream(0x05, 0x00)))
+    fun greetingWithAuthRefusesNoAuth() {
+        assertEquals(Socks5.METHOD_NONE_ACCEPTABLE, Socks5.readGreeting(stream(0x05, 0x01, 0x00), requireAuth = true))
+        assertEquals(Socks5.METHOD_NONE_ACCEPTABLE, Socks5.readGreeting(stream(0x05, 0x01, 0x02).let { it }, requireAuth = false))
+        assertEquals(Socks5.METHOD_NONE_ACCEPTABLE, Socks5.readGreeting(stream(0x05, 0x00), requireAuth = false))
+        assertEquals(Socks5.METHOD_USERPASS, Socks5.readGreeting(stream(0x05, 0x02, 0x00, 0x02), requireAuth = true))
+    }
+
+    @Test
+    fun authCredentialsParsed() {
+        val raw = bytes(0x01, 0x04) + "user".toByteArray() + bytes(0x04) + "pass".toByteArray()
+        val (u, p) = Socks5.readAuth(ByteArrayInputStream(raw))
+        assertEquals("user", u)
+        assertEquals("pass", p)
+    }
+
+    @Test
+    fun authReplyBytesAreWellFormed() {
+        val ok = ByteArrayOutputStream().also { Socks5.writeAuthReply(it, true) }
+        val no = ByteArrayOutputStream().also { Socks5.writeAuthReply(it, false) }
+        assertTrue(ok.toByteArray().contentEquals(byteArrayOf(0x01, 0x00)))
+        assertTrue(no.toByteArray().contentEquals(byteArrayOf(0x01, 0x01)))
+    }
+
+    @Test
+    fun upstreamHandshakeSendsPasswordWhenServerAsks() {
+        // upstream: 05 02 (просит пароль), 01 00 (принял), затем 05 00 00 01 + BND
+        val upstream = ByteArrayInputStream(
+            byteArrayOf(0x05, 0x02, 0x01, 0x00, 0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0)
+        )
+        val out = ByteArrayOutputStream()
+        Socks5.connectUpstream(
+            upstream, out,
+            com.tunnelbroker.core.Target("example.com", 443, isIp = false), "user", "pass",
+        )
+        val sent = out.toByteArray()
+        // 05 02 00 02 | 01 04 user 04 pass | запрос CONNECT
+        assertEquals(0x05, sent[0].toInt())
+        assertEquals(0x02, sent[1].toInt())
+        assertEquals(0x02, sent[3].toInt())
+        assertEquals(0x01, sent[4].toInt())
+        assertEquals(4, sent[5].toInt())
+        assertEquals("user", String(sent, 6, 4))
+        assertEquals(4, sent[10].toInt())
+        assertEquals("pass", String(sent, 11, 4))
+        assertEquals(0x05, sent[15].toInt())
+        assertEquals(0x01, sent[16].toInt())
+    }
+
+    @Test
+    fun upstreamAuthRejectionIsNotAllowed() {
+        val upstream = ByteArrayInputStream(byteArrayOf(0x05, 0x02, 0x01, 0x01))
+        val e = runCatching {
+            Socks5.connectUpstream(
+                upstream, ByteArrayOutputStream(),
+                com.tunnelbroker.core.Target("a.com", 80, isIp = false), "user", "bad",
+            )
+        }.exceptionOrNull()
+        assertEquals(Socks5.REP_NOT_ALLOWED, (e as Socks5Exception).rep)
     }
 
     @Test
@@ -90,7 +145,7 @@ class Socks5ParseTest {
         val out = ByteArrayOutputStream()
         Socks5.connectUpstream(
             upstream, out,
-            com.tunnelbroker.core.Target("example.com", 443, isIp = false), 1000,
+            com.tunnelbroker.core.Target("example.com", 443, isIp = false), "", "",
         )
         val sent = out.toByteArray()
         // [0..2] приветствие 05 01 00, [3..] запрос.
@@ -113,7 +168,7 @@ class Socks5ParseTest {
         val e = runCatching {
             Socks5.connectUpstream(
                 upstream, ByteArrayOutputStream(),
-                com.tunnelbroker.core.Target("a.com", 80, isIp = false), 1000,
+                com.tunnelbroker.core.Target("a.com", 80, isIp = false), "", "",
             )
         }.exceptionOrNull()
         assertEquals(Socks5.REP_CONNECTION_REFUSED, (e as Socks5Exception).rep)

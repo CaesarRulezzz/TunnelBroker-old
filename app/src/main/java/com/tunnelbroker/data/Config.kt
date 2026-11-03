@@ -3,7 +3,14 @@ package com.tunnelbroker.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class ProxyCfg(val id: String, val label: String, val host: String, val port: Int)
+data class ProxyCfg(
+    val id: String,
+    val label: String,
+    val host: String,
+    val port: Int,
+    val user: String = "",
+    val pass: String = "",
+)
 
 data class FailoverCfg(
     val primaryId: String? = null,
@@ -21,6 +28,8 @@ data class RuleCfg(val host: String, val proxyId: String, val enabled: Boolean =
 
 data class Config(
     val listenPort: Int = 1080,
+    val localUser: String = "",
+    val localPass: String = "",
     val startOnBoot: Boolean = false,
     val proxies: List<ProxyCfg> = emptyList(),
     val failover: FailoverCfg = FailoverCfg(),
@@ -33,6 +42,7 @@ fun Config.toJson(): String {
     val proxiesJson = JSONArray()
     for (p in proxies) proxiesJson.put(
         JSONObject().put("id", p.id).put("label", p.label).put("host", p.host).put("port", p.port)
+            .put("user", p.user).put("pass", p.pass)
     )
     val rulesJson = JSONArray()
     for (r in rules) rulesJson.put(
@@ -52,6 +62,8 @@ fun Config.toJson(): String {
     return JSONObject()
         .put("version", CONFIG_VERSION)
         .put("listenPort", listenPort)
+        .put("localUser", localUser)
+        .put("localPass", localPass)
         .put("startOnBoot", startOnBoot)
         .put("proxies", proxiesJson)
         .put("rules", rulesJson)
@@ -69,12 +81,16 @@ fun configFromJson(raw: String?): Config {
         Config(
             listenPort = j.optInt("listenPort", 1080),
             startOnBoot = j.optBoolean("startOnBoot", false),
+            localUser = j.optString("localUser"),
+            localPass = j.optString("localPass"),
             proxies = j.optJSONArray("proxies").mapObjects {
                 ProxyCfg(
                     id = it.optString("id"),
                     label = it.optString("label"),
                     host = it.optString("host"),
                     port = it.optInt("port"),
+                    user = it.optString("user"),
+                    pass = it.optString("pass"),
                 )
             }.filter { it.id.isNotEmpty() && it.host.isNotEmpty() && it.port in 1..65535 },
             rules = j.optJSONArray("rules").mapObjects {

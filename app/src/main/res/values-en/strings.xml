@@ -32,6 +32,8 @@
     <string name="proxy_label">Name</string>
     <string name="proxy_host">Host</string>
     <string name="proxy_port">Port</string>
+    <string name="proxy_user">Username (if the proxy needs one)</string>
+    <string name="proxy_pass">Password</string>
     <string name="proxy_delete">Delete</string>
     <string name="proxy_make_primary">Make primary</string>
     <string name="proxy_make_secondary">Make secondary</string>
@@ -54,6 +56,9 @@
 
     <string name="settings_title">Settings</string>
     <string name="listen_port_label">Local server port</string>
+    <string name="local_access">Access to the local proxy</string>
+    <string name="local_user">Username (empty — no password)</string>
+    <string name="local_pass">Password</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>

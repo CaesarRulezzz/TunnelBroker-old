@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tunnelbroker.R
@@ -42,6 +43,9 @@ fun ProxiesScreen(
     var adding by remember { mutableStateOf(false) }
     var portText by remember(config.listenPort) { mutableStateOf(config.listenPort.toString()) }
     var portError by remember { mutableStateOf<String?>(null) }
+    var localUser by remember(config.localUser) { mutableStateOf(config.localUser) }
+    var localPass by remember(config.localPass) { mutableStateOf(config.localPass) }
+    val credsChanged = localUser != config.localUser || localPass != config.localPass
     val portRange = stringResource(R.string.err_listen_port_range)
 
     Column(modifier) {
@@ -111,6 +115,11 @@ fun ProxiesScreen(
         }
 
         HorizontalDivider()
+        Text(
+            text = stringResource(R.string.local_access),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(start = 20.dp, top = 12.dp),
+        )
         OutlinedTextField(
             value = portText,
             onValueChange = { portText = it; portError = null },
@@ -123,15 +132,33 @@ fun ProxiesScreen(
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         )
+        OutlinedTextField(
+            value = localUser,
+            onValueChange = { localUser = it.trim() },
+            label = { Text(stringResource(R.string.local_user)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        )
+        OutlinedTextField(
+            value = localPass,
+            onValueChange = { localPass = it },
+            label = { Text(stringResource(R.string.local_pass)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        )
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { adding = true }) { Text(stringResource(R.string.proxy_add)) }
             TextButton(
                 enabled = portText.toIntOrNull()?.let { it in 1024..65535 } == true &&
-                    portText.toIntOrNull() != config.listenPort,
+                    (portText.toIntOrNull() != config.listenPort || credsChanged),
                 onClick = {
                     val v = portText.toIntOrNull()
                     if (v == null || v !in 1024..65535) portError = portRange
-                    else onChange(config.copy(listenPort = v))
+                    else onChange(config.copy(listenPort = v, localUser = localUser, localPass = localPass))
                 },
             ) { Text(stringResource(R.string.save)) }
         }
@@ -175,6 +202,8 @@ private fun ProxyDialog(
     var label by remember { mutableStateOf(initial.label) }
     var host by remember { mutableStateOf(initial.host) }
     var port by remember { mutableStateOf(initial.port.toString()) }
+    var user by remember { mutableStateOf(initial.user) }
+    var pass by remember { mutableStateOf(initial.pass) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val emptyHost = stringResource(R.string.err_empty_host)
@@ -213,6 +242,26 @@ private fun ProxyDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                VSpace(8)
+                OutlinedTextField(
+                    value = user,
+                    onValueChange = { user = it.trim(); error = null },
+                    label = { Text(stringResource(R.string.proxy_user)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                VSpace(8)
+                OutlinedTextField(
+                    value = pass,
+                    onValueChange = { pass = it; error = null },
+                    label = { Text(stringResource(R.string.proxy_pass)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 error?.let {
                     VSpace(8)
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -234,7 +283,7 @@ private fun ProxyDialog(
                     else -> null
                 }
                 if (err != null) error = err
-                else onSave(initial.copy(label = label.trim(), host = h, port = p!!))
+                else onSave(initial.copy(label = label.trim(), host = h, port = p!!, user = user, pass = pass))
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

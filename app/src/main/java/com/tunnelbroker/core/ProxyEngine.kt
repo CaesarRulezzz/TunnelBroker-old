@@ -56,6 +56,7 @@ class ProxyEngine(private val store: ConfigStore) {
         lastConfig = cfg
         router.update(cfg)
         router.updateActive(null)
+        server.localAuth = cfg.localUser.takeIf { it.isNotEmpty() }?.let { it to cfg.localPass }
         machine.syncIds(cfg.proxies.map { it.id })
         if (!server.start(cfg.listenPort)) {
             _state.value = _state.value.copy(running = false, portBusy = true)
@@ -83,6 +84,7 @@ class ProxyEngine(private val store: ConfigStore) {
         store.config = newConfig
         router.update(newConfig)
         machine.syncIds(newConfig.proxies.map { it.id })
+        server.localAuth = newConfig.localUser.takeIf { it.isNotEmpty() }?.let { it to newConfig.localPass }
         if (server.isRunning && portChanged) {
             stop()
             start()
