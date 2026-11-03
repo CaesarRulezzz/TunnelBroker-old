@@ -35,8 +35,10 @@ class Server(
         val ss = try {
             ServerSocket().apply {
                 reuseAddress = true
-                // Только loopback: наружу не светимся, разрешений сверх INTERNET не нужно.
-                bind(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 64)
+                // Явно IPv4: getLoopbackAddress() на части устройств отдаёт ::1, и тогда
+                // клиент, настроенный на 127.0.0.1:1080, до нас не доходит.
+                // ponytail: слушаем только v4; если понадобится localhost→::1, добавить второй сокет.
+                bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 64)
             }
         } catch (e: IOException) {
             Log.e(TAG, "bind $port failed: ${e.message}")
