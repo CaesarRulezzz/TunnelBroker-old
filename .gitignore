@@ -6,3 +6,9 @@ local.properties
 .kotlin/
 *.log
 .android-sdk/
+
+# подпись релиза
+keystore.properties
+*.jks
+*.keystore
+dist/
