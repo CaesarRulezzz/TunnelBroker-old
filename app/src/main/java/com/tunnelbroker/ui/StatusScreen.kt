@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.tunnelbroker.R
 import com.tunnelbroker.core.EngineState
 import com.tunnelbroker.core.ProxyStatus
+import com.tunnelbroker.data.ProbeMode
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -44,6 +45,7 @@ fun StatusScreen(
     onBatterySettings: () -> Unit,
     onStartOnBootChange: (Boolean) -> Unit,
     onStartOnLaunchChange: (Boolean) -> Unit,
+    onProbeModeChange: (ProbeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -130,12 +132,14 @@ fun StatusScreen(
         SectionCard {
             ToggleRow(
                 title = stringResource(R.string.start_on_launch),
+                supporting = stringResource(R.string.start_on_launch_desc),
                 checked = state.config.startOnLaunch,
                 onCheckedChange = onStartOnLaunchChange,
             )
             VSpace(8)
             ToggleRow(
                 title = stringResource(R.string.start_on_boot),
+                supporting = stringResource(R.string.start_on_boot_desc),
                 checked = state.config.startOnBoot,
                 onCheckedChange = onStartOnBootChange,
             )
@@ -147,6 +151,23 @@ fun StatusScreen(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onBatterySettings) { Text(stringResource(R.string.battery_settings)) }
+            }
+        }
+
+        VSpace(12)
+        SectionCard {
+            Text(
+                text = stringResource(R.string.probe_title),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            VSpace(4)
+            for (mode in ProbeMode.entries) {
+                ChoiceRow(
+                    title = stringResource(mode.titleRes()),
+                    supporting = stringResource(mode.descRes()),
+                    selected = state.config.failover.probeMode == mode,
+                    onClick = { onProbeModeChange(mode) },
+                )
             }
         }
 
@@ -196,4 +217,16 @@ fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
             )
         }
     }
+}
+
+private fun ProbeMode.titleRes() = when (this) {
+    ProbeMode.Http -> R.string.probe_http
+    ProbeMode.Tls -> R.string.probe_tls
+    ProbeMode.Combo -> R.string.probe_combo
+}
+
+private fun ProbeMode.descRes() = when (this) {
+    ProbeMode.Http -> R.string.probe_http_desc
+    ProbeMode.Tls -> R.string.probe_tls_desc
+    ProbeMode.Combo -> R.string.probe_combo_desc
 }

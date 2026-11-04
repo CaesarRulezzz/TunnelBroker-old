@@ -3,6 +3,7 @@ package com.tunnelbroker.core
 import android.util.Log
 import com.tunnelbroker.data.Config
 import com.tunnelbroker.data.ConfigStore
+import com.tunnelbroker.data.ProbeMode
 import com.tunnelbroker.data.ProxyCfg
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,9 +99,10 @@ class ProxyEngine(private val store: ConfigStore) {
         val cfg = lastConfig
         scheduler?.execute {
             for (p in cfg.proxies) {
-                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs)
+                val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
+                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
                 val now = System.currentTimeMillis()
-                machine.onProbeResult(p.id, now, ok)
+                machine.onProbeResult(p.id, now, ok, deep = kind == Prober.Kind.Tls)
             }
             publish()
         }
@@ -126,19 +128,31 @@ class ProxyEngine(private val store: ConfigStore) {
         if (cfg.proxies.isEmpty()) return
         val now = System.currentTimeMillis()
         val id = machine.due(now)
+        var probed = false
         if (id != null) {
             val p = cfg.proxies.firstOrNull { it.id == id }
             if (p != null) {
+                probed = true
+                val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
                 val started = System.currentTimeMillis()
-                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs)
+                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
                 lastLatency[p.id] = System.currentTimeMillis() - started
-                machine.onProbeResult(p.id, System.currentTimeMillis(), ok)
+                machine.onProbeResult(p.id, System.currentTimeMillis(), ok, deep = kind == Prober.Kind.Tls)
             }
         }
         val activeBefore = router.let { machine.active() }
         val next = machine.pickActive(System.currentTimeMillis(), router.failoverOrder())
         router.updateActive(next)
-        if (next != activeBefore || _state.value.activeId != next) publish()
+        // Результат пробы — тоже повод отрисоваться: иначе индикаторы и задержка
+        // висят с момента прошлого переключения, сколько бы ни прошло времени.
+        if (probed || next != activeBefore || _state.value.activeId != next) publish()
+    }
+
+    /** Combo чередует дешёвую пробу с глубокой, остальные режимы всегда одинаковы. */
+    private fun kindFor(mode: ProbeMode, id: String, nowMs: Long): Prober.Kind = when (mode) {
+        ProbeMode.Http -> Prober.Kind.Http
+        ProbeMode.Tls -> Prober.Kind.Tls
+        ProbeMode.Combo -> if (machine.needsDeepProbe(id, nowMs)) Prober.Kind.Tls else Prober.Kind.Http
     }
 
     private val lastLatency = HashMap<String, Long>()

@@ -18,11 +18,21 @@
     <string name="listen_port">Локальный порт: %1$d</string>
     <string name="connections">Соединений: %1$d</string>
     <string name="error_port">Не удалось занять порт %1$d</string>
-    <string name="start_on_boot">Запускать при загрузке</string>
-    <string name="start_on_launch">Включать туннель при открытии приложения</string>
+    <string name="start_on_boot">Запускать после перезагрузки</string>
+    <string name="start_on_boot_desc">Стартовать в фоне после включения телефона. Туннель поднимется, если включено автовключение.</string>
+    <string name="start_on_launch">Включать туннель при запуске приложения</string>
+    <string name="start_on_launch_desc">Туннель поднимается сам при открытии приложения и в фоне после перезагрузки (нужна и галка ниже).</string>
     <string name="battery_hint">Если сервис останавливается в фоне — разрешите автозапуск в настройках системы</string>
     <string name="battery_settings">Настройки батареи</string>
     <string name="check_now">Проверить прокси</string>
+
+    <string name="probe_title">Проверка прокси</string>
+    <string name="probe_http">HTTP</string>
+    <string name="probe_http_desc">244 Б на пробу, задержка без накладных. Самый дешёвый, но не заметит подмену ответа captive portal.</string>
+    <string name="probe_tls">TLS</string>
+    <string name="probe_tls_desc">6,4 КБ на пробу, +60 мс. Проверяет сертификат: ловит подмену и перехват.</string>
+    <string name="probe_combo">Комбинированная</string>
+    <string name="probe_combo_desc">HTTP каждые 3 с, TLS раз в минуту. ~1,3 МБ/ч на два прокси. Быстрый отказ при честной проверке.</string>
 
     <string name="proxies_title">Прокси</string>
     <string name="proxies_empty">Пока пусто. Добавьте upstream SOCKS5-прокси.</string>

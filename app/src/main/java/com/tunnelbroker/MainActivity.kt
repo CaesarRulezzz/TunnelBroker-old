@@ -112,6 +112,9 @@ private fun AppRoot(engine: ProxyEngine) {
                 },
                 onStartOnBootChange = { on -> engine.updateConfig(state.config.copy(startOnBoot = on)) },
                 onStartOnLaunchChange = { on -> engine.updateConfig(state.config.copy(startOnLaunch = on)) },
+                onProbeModeChange = { mode ->
+                    engine.updateConfig(state.config.copy(failover = state.config.failover.copy(probeMode = mode)))
+                },
                 modifier = modifier,
             )
 

@@ -10,9 +10,14 @@ data class ProxyHealth(
     val nextProbeAtMs: Long = 0,
     val backoffMs: Long = BACKOFF_START_MS,
     val lastProbeMs: Long = -1,
+    /** Когда была последняя глубокая (TLS) проба. Нужно только режиму Combo. */
+    val lastDeepMs: Long = -1,
 ) {
     companion object {
         const val BACKOFF_START_MS = 2_000L
+
+        /** Combo: дешёвая проба каждые 3 с, глубокая — раз в 60 с. */
+        const val DEEP_PERIOD_MS = 60_000L
     }
 }
 
@@ -41,6 +46,13 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
         return s.lastProbeMs >= 0 && !s.up
     }
 
+    /** Пора ли этому прокси делать глубокую пробу вместо дешёвой. */
+    @Synchronized
+    fun needsDeepProbe(id: String, nowMs: Long): Boolean {
+        val last = health(id).lastDeepMs
+        return last < 0 || nowMs - last >= ProxyHealth.DEEP_PERIOD_MS
+    }
+
     /** Какой прокси опрашивать сейчас; null — ждать [nextWakeMs]. */
     @Synchronized
     fun due(nowMs: Long): String? =
@@ -57,7 +69,7 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
     }
 
     @Synchronized
-    fun onProbeResult(id: String, nowMs: Long, ok: Boolean) {
+    fun onProbeResult(id: String, nowMs: Long, ok: Boolean, deep: Boolean = false) {
         val s = states.getOrPut(id) { ProxyHealth(nextProbeAtMs = 0) }
         var up = s.up
         var failStreak = s.failStreak
@@ -85,7 +97,7 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
             }
         }
 
-        val interval = if (up) cfg.probeIntervalUpMs else (backoffMs * 2).coerceAtMost(cfg.probeIntervalDownMaxMs)
+        val interval = if (up) cfg.probeMode.upIntervalMs else (backoffMs * 2).coerceAtMost(cfg.probeIntervalDownMaxMs)
         if (!up) backoffMs = interval
 
         states[id] = ProxyHealth(
@@ -96,6 +108,7 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
             nextProbeAtMs = nowMs + interval,
             backoffMs = backoffMs,
             lastProbeMs = nowMs,
+            lastDeepMs = if (deep) nowMs else s.lastDeepMs,
         )
     }
 

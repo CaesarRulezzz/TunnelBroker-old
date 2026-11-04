@@ -12,10 +12,26 @@ data class ProxyCfg(
     val pass: String = "",
 )
 
+/**
+ * Чем проверяем живость прокси. Интервал пробы — часть режима, потому что от типа
+ * пробы зависит её цена: гонять TLS каждые 3 с — это 15 МБ/ч на два прокси.
+ * Числа в комментариях — замеры на телефоне через AG VPN и Orbot.
+ */
+enum class ProbeMode(val upIntervalMs: Long) {
+    /** SOCKS5 + GET http://gstatic/generate_204: 244 Б, +0 мс. Подмену captive portal не заметит. */
+    Http(3_000),
+
+    /** SOCKS5 + TLS + GET https://: 6,4 КБ, +60…135 мс. Проверяет сертификат. */
+    Tls(30_000),
+
+    /** HTTP (244 Б) каждые 3 с, TLS — раз в минуту. Быстрый отказ при честной проверке. */
+    Combo(3_000),
+}
+
 data class FailoverCfg(
     val primaryId: String? = null,
     val secondaryId: String? = null,
-    val probeIntervalUpMs: Long = 3_000,
+    val probeMode: ProbeMode = ProbeMode.Combo,
     val probeIntervalDownMaxMs: Long = 30_000,
     val probeTimeoutMs: Long = 800,
     val failThreshold: Int = 2,
@@ -52,7 +68,7 @@ fun Config.toJson(): String {
     val failoverJson = JSONObject()
         .put("primaryId", failover.primaryId ?: JSONObject.NULL)
         .put("secondaryId", failover.secondaryId ?: JSONObject.NULL)
-        .put("probeIntervalUpMs", failover.probeIntervalUpMs)
+        .put("probeMode", failover.probeMode.name)
         .put("probeIntervalDownMaxMs", failover.probeIntervalDownMaxMs)
         .put("probeTimeoutMs", failover.probeTimeoutMs)
         .put("failThreshold", failover.failThreshold)
@@ -106,7 +122,8 @@ fun configFromJson(raw: String?): Config {
             failover = FailoverCfg(
                 primaryId = fo.stringOrNull("primaryId"),
                 secondaryId = fo.stringOrNull("secondaryId"),
-                probeIntervalUpMs = fo.optLong("probeIntervalUpMs", d.probeIntervalUpMs),
+                probeMode = fo.stringOrNull("probeMode")
+                    ?.let { name -> ProbeMode.entries.firstOrNull { it.name == name } } ?: d.probeMode,
                 probeIntervalDownMaxMs = fo.optLong("probeIntervalDownMaxMs", d.probeIntervalDownMaxMs),
                 probeTimeoutMs = fo.optLong("probeTimeoutMs", d.probeTimeoutMs),
                 failThreshold = fo.optInt("failThreshold", d.failThreshold),

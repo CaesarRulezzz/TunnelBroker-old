@@ -1,7 +1,9 @@
 package com.tunnelbroker
 
 import com.tunnelbroker.core.HealthStateMachine
+import com.tunnelbroker.core.ProxyHealth
 import com.tunnelbroker.data.FailoverCfg
+import com.tunnelbroker.data.ProbeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,7 +13,7 @@ import org.junit.Test
 class HealthStateMachineTest {
 
     private val cfg = FailoverCfg(
-        probeIntervalUpMs = 3_000,
+        probeMode = ProbeMode.Http,
         probeIntervalDownMaxMs = 30_000,
         failThreshold = 2,
         okThreshold = 2,
@@ -146,6 +148,27 @@ class HealthStateMachineTest {
 
         m.bringDown("b", 4_000)
         assertEquals("c", m.pickActive(4_200, order))
+    }
+
+    @Test
+    fun comboAlternatesCheapAndDeepProbes() {
+        val combo = HealthStateMachine(FailoverCfg(probeMode = ProbeMode.Combo)).also { it.syncIds(listOf("a")) }
+        assertEquals("первая проба всегда глубокая", true, combo.needsDeepProbe("a", 0))
+        combo.onProbeResult("a", 0, true, deep = true)
+        assertEquals("сразу после глубокой идут дешёвые", false, combo.needsDeepProbe("a", 3_000))
+        repeat(19) { combo.onProbeResult("a", 3_000, true) }
+        assertEquals("через 3 с после глубокой — ещё рано", false, combo.needsDeepProbe("a", 3_000))
+        combo.onProbeResult("a", 59_000, true)
+        assertEquals("за секунду до минуты — рано", false, combo.needsDeepProbe("a", 59_000))
+        combo.onProbeResult("a", 60_000, true)
+        assertEquals("ровно через минуту — снова глубокая", true, combo.needsDeepProbe("a", 60_000))
+    }
+
+    @Test
+    fun comboIntervalIsFastWhileTlsIsSlow() {
+        assertEquals(3_000, ProbeMode.Combo.upIntervalMs)
+        assertEquals(3_000, ProbeMode.Http.upIntervalMs)
+        assertEquals(30_000, ProbeMode.Tls.upIntervalMs)
     }
 
     @Test
