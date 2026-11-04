@@ -37,21 +37,34 @@ fun ProxiesScreen(
     config: Config,
     state: EngineState,
     onChange: (Config) -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    pendingImport: Config?,
+    onImportConfirm: () -> Unit,
+    onImportCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var editing by remember { mutableStateOf<ProxyCfg?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var exportWarning by remember { mutableStateOf(false) }
     var portText by remember(config.listenPort) { mutableStateOf(config.listenPort.toString()) }
     var localUser by remember(config.localUser) { mutableStateOf(config.localUser) }
     var localPass by remember(config.localPass) { mutableStateOf(config.localPass) }
     val credsChanged = localUser != config.localUser || localPass != config.localPass
 
     Column(modifier) {
-        Text(
-            text = stringResource(R.string.proxies_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, top = 20.dp, end = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.proxies_title),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { exportWarning = true }) { Text(stringResource(R.string.config_export)) }
+            TextButton(onClick = onImport) { Text(stringResource(R.string.config_import)) }
+        }
         if (config.proxies.isEmpty()) {
             Text(
                 text = stringResource(R.string.proxies_empty),
@@ -91,7 +104,11 @@ fun ProxiesScreen(
                     }
                     if (fo.secondaryId != p.id) {
                         TextButton(onClick = {
-                            onChange(config.copy(failover = fo.copy(secondaryId = p.id)))
+                            onChange(config.copy(failover = fo.copy(
+                                secondaryId = p.id,
+                                // Назначили резервом основной — меняемся ролями, иначе резерв == основной.
+                                primaryId = fo.secondaryId.takeIf { fo.primaryId == p.id } ?: fo.primaryId,
+                            )))
                         }) { Text(stringResource(R.string.proxy_make_secondary)) }
                     }
                     TextButton(onClick = { editing = p }) { Text(stringResource(R.string.proxy_edit)) }
@@ -181,6 +198,45 @@ fun ProxiesScreen(
                 ))
                 adding = false
                 editing = null
+            },
+        )
+    }
+
+    if (exportWarning) {
+        AlertDialog(
+            onDismissRequest = { exportWarning = false },
+            title = { Text(stringResource(R.string.config_export)) },
+            text = { Text(stringResource(R.string.export_warning)) },
+            confirmButton = {
+                TextButton(onClick = { exportWarning = false; onExport() }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { exportWarning = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (pendingImport != null) {
+        AlertDialog(
+            onDismissRequest = onImportCancel,
+            title = { Text(stringResource(R.string.import_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.import_confirm_text,
+                        pendingImport.proxies.size,
+                        pendingImport.rules.size,
+                        pendingImport.listenPort,
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onImportConfirm) { Text(stringResource(R.string.config_import)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onImportCancel) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

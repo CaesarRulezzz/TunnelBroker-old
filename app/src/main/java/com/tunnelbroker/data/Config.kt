@@ -110,16 +110,36 @@ fun configFromJson(raw: String?): Config {
                     enabled = it.optBoolean("enabled", true),
                 )
             }.filter { it.host.isNotEmpty() && it.proxyId.isNotEmpty() },
-            failover = FailoverCfg(
-                primaryId = fo.stringOrNull("primaryId"),
-                secondaryId = fo.stringOrNull("secondaryId"),
-                probeMode = fo.stringOrNull("probeMode")
-                    ?.let { name -> ProbeMode.entries.firstOrNull { it.name == name } } ?: d.probeMode,
-            ),
+            failover = fo.stringOrNull("primaryId").let { primary ->
+                FailoverCfg(
+                    primaryId = primary,
+                    // Резерв, совпавший с основным, — не резерв: переключаться некуда.
+                    secondaryId = fo.stringOrNull("secondaryId").takeIf { it != primary },
+                    probeMode = fo.stringOrNull("probeMode")
+                        ?.let { name -> ProbeMode.entries.firstOrNull { it.name == name } } ?: d.probeMode,
+                )
+            },
         )
     } catch (t: Throwable) {
         Config()
     }
+}
+
+/**
+ * То же, что [configFromJson], но возвращает null, если это не наш файл.
+ * Нужно импорту: [configFromJson] на мусоре молча отдаёт дефолты, и отличить
+ * «битый файл» от «конфиг без прокси» по результату нельзя.
+ */
+fun configFromImport(raw: String?): Config? {
+    if (raw.isNullOrBlank()) return null
+    val j = try {
+        JSONObject(raw)
+    } catch (t: Throwable) {
+        return null
+    }
+    val proxies = j.optJSONArray("proxies") ?: return null
+    if (proxies.length() == 0) return null
+    return configFromJson(raw)
 }
 
 private inline fun <T> JSONArray?.mapObjects(block: (JSONObject) -> T): List<T> {

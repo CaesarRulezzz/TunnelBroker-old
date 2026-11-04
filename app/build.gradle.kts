@@ -53,4 +53,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:1.12.1")
     debugImplementation("androidx.compose.ui:ui-tooling:1.12.1")
     testImplementation("junit:junit:4.13.2")
+    // В android.jar org.json — заглушки, которые бросают "not mocked". Для юнит-тестов
+    // сериализации конфига нужна настоящая реализация (её же используем в тестах ниже).
+    testImplementation("org.json:json:20240303")
 }

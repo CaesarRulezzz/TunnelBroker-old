@@ -91,4 +91,15 @@
     <string name="notif_off">Туннель выключен</string>
     <string name="action_open">Открыть</string>
     <string name="cd_toggle">Включить или выключить туннель</string>
+
+    <string name="config_export">Экспорт</string>
+    <string name="config_import">Импорт</string>
+    <string name="export_warning">В файл попадут логины и пароли прокси открытым текстом, а также порт и галки автозапуска. Храните файл как пароль.</string>
+    <string name="import_confirm_title">Заменить конфигурацию?</string>
+    <string name="import_confirm_text">Текущие настройки будут заменены: прокси — %1$d, правила — %2$d, порт — %3$d.</string>
+    <string name="imported_ok">Импортировано: прокси %1$d, правила %2$d</string>
+    <string name="import_bad_file">Это не файл конфигурации TunnelBroker</string>
+    <string name="export_failed">Не удалось сохранить файл</string>
+    <string name="import_failed">Не удалось прочитать файл</string>
+    <string name="export_done">Файл сохранён</string>
 </resources>

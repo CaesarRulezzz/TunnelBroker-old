@@ -91,4 +91,15 @@
     <string name="notif_off">Tunnel is off</string>
     <string name="action_open">Open</string>
     <string name="cd_toggle">Turn the tunnel on or off</string>
+
+    <string name="config_export">Export</string>
+    <string name="config_import">Import</string>
+    <string name="export_warning">The file will contain proxy logins and passwords in plain text, plus the port and the autostart switches. Treat it like a password.</string>
+    <string name="import_confirm_title">Replace the configuration?</string>
+    <string name="import_confirm_text">Current settings will be replaced: proxies — %1$d, rules — %2$d, port — %3$d.</string>
+    <string name="imported_ok">Imported: proxies %1$d, rules %2$d</string>
+    <string name="import_bad_file">This is not a TunnelBroker configuration file</string>
+    <string name="export_failed">Could not save the file</string>
+    <string name="import_failed">Could not read the file</string>
+    <string name="export_done">File saved</string>
 </resources>

@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.tunnelbroker.core.ProxyEngine
+import com.tunnelbroker.data.Config
+import com.tunnelbroker.data.configFromImport
+import com.tunnelbroker.data.toJson
 import com.tunnelbroker.service.ProxyService
 import com.tunnelbroker.ui.ProxiesScreen
 import com.tunnelbroker.ui.RulesScreen
@@ -59,6 +62,39 @@ private fun AppRoot(engine: ProxyEngine) {
     val state by engine.state.collectAsState()
     val context = LocalContext.current
     var tab by remember { mutableStateOf(Tab.Status) }
+    var pendingImport by remember { mutableStateOf<Config?>(null) }
+
+    // Экспорт: SAF сам даёт доступ к выбранной папке, разрешений не нужно.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri)!!.use {
+                it.write(state.config.toJson().toByteArray())
+            }
+        }.isSuccess
+        Toast.makeText(
+            context,
+            if (ok) R.string.export_done else R.string.export_failed,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) }
+        }.getOrNull()
+        val parsed = configFromImport(text)
+        when {
+            parsed == null -> Toast.makeText(context, R.string.import_bad_file, Toast.LENGTH_LONG).show()
+            // Импорт затирает всё целиком — спрашиваем до записи, а не после.
+            else -> pendingImport = parsed
+        }
+    }
 
     // «Включать при открытии»: один заход на старте экрана, без опроса. Если сервис
     // уже жив (START_STICKY), повторный start ничего не ломает — onStartCommand идемпотентен.
@@ -140,8 +176,33 @@ private fun AppRoot(engine: ProxyEngine) {
                 config = state.config,
                 state = state,
                 onChange = engine::updateConfig,
+                onExport = { exportLauncher.launch("tunnelbroker-${today()}.json") },
+                onImport = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                pendingImport = pendingImport,
+                onImportConfirm = {
+                    // Счётчики берём из импортируемого конфига: state обновится асинхронно.
+                    val applied = pendingImport
+                    applied?.let { engine.updateConfig(it) }
+                    pendingImport = null
+                    if (applied != null) {
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.imported_ok,
+                                applied.proxies.size,
+                                applied.rules.size,
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                onImportCancel = { pendingImport = null },
                 modifier = modifier,
             )
         }
     }
 }
+
+/** Имя файла экспорта: дата без времени, чтобы несколько экспортов за день не совпали. */
+private fun today(): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
