@@ -23,6 +23,7 @@
     <string name="start_on_launch">Включать туннель при запуске приложения</string>
     <string name="start_on_launch_desc">Туннель включается сам, когда приложение стартует: при открытии и после перезагрузки телефона.</string>
     <string name="battery_hint">Если сервис останавливается в фоне — разрешите автозапуск в настройках системы</string>
+    <string name="battery_already">Оптимизация батареи уже отключена</string>
     <string name="battery_settings">Настройки батареи</string>
     <string name="check_now">Проверить прокси</string>
 

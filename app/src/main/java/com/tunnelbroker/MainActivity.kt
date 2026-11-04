@@ -3,9 +3,12 @@ package com.tunnelbroker
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -104,11 +107,20 @@ private fun AppRoot(engine: ProxyEngine) {
                 onToggle = onToggle,
                 onCheck = engine::probeNow,
                 onBatterySettings = {
-                    val i = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                    context.startActivity(
-                        if (i.resolveActivity(context.packageManager) != null) i
-                        else Intent(Settings.ACTION_SETTINGS)
-                    )
+                    // Системный диалог «разрешить работу в фоне» вместо списка настроек.
+                    val power = context.getSystemService(PowerManager::class.java)
+                    if (power.isIgnoringBatteryOptimizations(context.packageName)) {
+                        Toast.makeText(context, R.string.battery_already, Toast.LENGTH_SHORT).show()
+                    } else {
+                        val ask = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        // Прошивки без этого диалога (часть OnePlus/Xiaomi) откатываются в список.
+                        runCatching { context.startActivity(ask) }.onFailure {
+                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    }
                 },
                 onStartOnBootChange = { on -> engine.updateConfig(state.config.copy(startOnBoot = on)) },
                 onStartOnLaunchChange = { on -> engine.updateConfig(state.config.copy(startOnLaunch = on)) },

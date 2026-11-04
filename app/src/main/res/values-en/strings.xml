@@ -23,6 +23,7 @@
     <string name="start_on_launch">Turn the tunnel on when the app starts</string>
     <string name="start_on_launch_desc">The tunnel turns on by itself whenever the app starts: when you open it and after a reboot.</string>
     <string name="battery_hint">If the service stops in the background, allow autostart in system settings</string>
+    <string name="battery_already">Battery optimization is already off</string>
     <string name="battery_settings">Battery settings</string>
     <string name="check_now">Check proxies</string>
 
