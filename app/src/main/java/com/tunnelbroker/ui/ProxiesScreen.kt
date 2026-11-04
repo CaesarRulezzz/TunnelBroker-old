@@ -102,7 +102,8 @@ fun ProxiesScreen(
                             )))
                         }) { Text(stringResource(R.string.proxy_make_primary)) }
                     }
-                    if (fo.secondaryId != p.id) {
+                    // У основного прокси резерва нет — менять не с чем, кнопке нечего делать.
+                    if (fo.secondaryId != p.id && (fo.primaryId != p.id || fo.secondaryId != null)) {
                         TextButton(onClick = {
                             onChange(config.copy(failover = fo.copy(
                                 secondaryId = p.id,
