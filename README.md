@@ -7,6 +7,9 @@
 Клиенты — любые приложения, умеющие SOCKS5: Firefox + FoxyProxy, AdGuard.
 Приложение не поднимает VPN: сеть оно не забирает, а предлагает.
 
+Скриншоты и тексты для магазинов — `docs/store/listing.md`,
+кадры — `docs/screenshots/ru/` и `docs/screenshots/en/`.
+
 ## Сборка
 
 Нужны JDK 17+, Android SDK с платформой **android-37** и build-tools 37.
