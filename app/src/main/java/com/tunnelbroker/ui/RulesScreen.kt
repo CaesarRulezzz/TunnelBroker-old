@@ -56,7 +56,6 @@ fun RulesScreen(
             items(config.rules, key = { it.host }) { rule ->
                 val proxy = config.proxies.firstOrNull { it.id == rule.proxyId }
                 ListItem(
-                    headlineContent = { Text(rule.host) },
                     supportingContent = {
                         Text(proxy?.label ?: stringResource(R.string.rule_missing_proxy))
                     },
@@ -73,7 +72,7 @@ fun RulesScreen(
                         }
                     },
                     modifier = Modifier.padding(horizontal = 8.dp),
-                )
+                ) { Text(rule.host) }
                 RuleActions(
                     onUp = if (config.rules.indexOf(rule) > 0) {
                         { onChange(config.copy(rules = config.rules.swap(rule.host, -1))) }

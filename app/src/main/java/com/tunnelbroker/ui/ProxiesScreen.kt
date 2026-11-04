@@ -70,13 +70,12 @@ fun ProxiesScreen(
                 }
                 val st = state.proxies.firstOrNull { it.id == p.id }
                 ListItem(
+                    modifier = Modifier.padding(horizontal = 8.dp),
                     leadingContent = {
                         StatusDot(up = st?.up == true, probed = (st?.latencyMs ?: -1) >= 0)
                     },
-                    headlineContent = { Text(p.label.ifEmpty { p.id }) },
                     supportingContent = { Text("${p.host}:${p.port}" + (role?.let { " · $it" } ?: "")) },
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
+                ) { Text(p.label.ifEmpty { p.id }) }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.End,
