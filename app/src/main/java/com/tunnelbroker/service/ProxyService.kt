@@ -46,7 +46,7 @@ class ProxyService : LifecycleService() {
         // туннель включает галка «включать при запуске». Ручной старт из UI всегда с туннелем.
         val tunnel = intent?.getBooleanExtra(EXTRA_TUNNEL, false)
             ?: (application as App).store.config.startOnLaunch
-        start(foreground = true, tunnel = tunnel)
+        start(tunnel)
         scope.launch {
             engine.state.collectLatest { st -> notifyIfChanged(st) }
         }
@@ -54,16 +54,14 @@ class ProxyService : LifecycleService() {
         return START_STICKY
     }
 
-    private fun start(foreground: Boolean, tunnel: Boolean) {
+    private fun start(tunnel: Boolean) {
         if (tunnel && !engine.isRunning) engine.start()
-        if (foreground) {
-            val type = if (Build.VERSION.SDK_INT >= 34) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            } else {
-                0
-            }
-            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(engine.state.value), type)
+        val type = if (Build.VERSION.SDK_INT >= 34) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
         }
+        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(engine.state.value), type)
     }
 
     override fun onDestroy() {

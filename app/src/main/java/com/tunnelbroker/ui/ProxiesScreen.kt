@@ -42,11 +42,9 @@ fun ProxiesScreen(
     var editing by remember { mutableStateOf<ProxyCfg?>(null) }
     var adding by remember { mutableStateOf(false) }
     var portText by remember(config.listenPort) { mutableStateOf(config.listenPort.toString()) }
-    var portError by remember { mutableStateOf<String?>(null) }
     var localUser by remember(config.localUser) { mutableStateOf(config.localUser) }
     var localPass by remember(config.localPass) { mutableStateOf(config.localPass) }
     val credsChanged = localUser != config.localUser || localPass != config.localPass
-    val portRange = stringResource(R.string.err_listen_port_range)
 
     Column(modifier) {
         Text(
@@ -70,12 +68,10 @@ fun ProxiesScreen(
                     fo.secondaryId -> stringResource(R.string.proxy_secondary)
                     else -> null
                 }
+                val st = state.proxies.firstOrNull { it.id == p.id }
                 ListItem(
                     leadingContent = {
-                        StatusDot(
-                            up = state.proxies.firstOrNull { it.id == p.id }?.up == true,
-                            probed = (state.proxies.firstOrNull { it.id == p.id }?.latencyMs ?: -1) >= 0,
-                        )
+                        StatusDot(up = st?.up == true, probed = (st?.latencyMs ?: -1) >= 0)
                     },
                     headlineContent = { Text(p.label.ifEmpty { p.id }) },
                     supportingContent = { Text("${p.host}:${p.port}" + (role?.let { " · $it" } ?: "")) },
@@ -122,11 +118,9 @@ fun ProxiesScreen(
         )
         OutlinedTextField(
             value = portText,
-            onValueChange = { portText = it; portError = null },
+            onValueChange = { portText = it },
             label = { Text(stringResource(R.string.listen_port_label)) },
             singleLine = true,
-            isError = portError != null,
-            supportingText = portError?.let { { Text(it) } },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = KeyboardType.Number,
             ),
@@ -156,9 +150,11 @@ fun ProxiesScreen(
                 enabled = portText.toIntOrNull()?.let { it in 1024..65535 } == true &&
                     (portText.toIntOrNull() != config.listenPort || credsChanged),
                 onClick = {
-                    val v = portText.toIntOrNull()
-                    if (v == null || v !in 1024..65535) portError = portRange
-                    else onChange(config.copy(listenPort = v, localUser = localUser, localPass = localPass))
+                    onChange(config.copy(
+                        listenPort = portText.toIntOrNull()!!,
+                        localUser = localUser,
+                        localPass = localPass,
+                    ))
                 },
             ) { Text(stringResource(R.string.save)) }
         }

@@ -103,8 +103,7 @@ fun StatusScreen(
                 label = stringResource(R.string.tab_status),
                 value = state.activeLabel?.let { label ->
                     val latency = state.proxies.firstOrNull { it.id == state.activeId }?.latencyMs ?: -1
-                    if (latency >= 0) stringResource(R.string.active_proxy, label, latency)
-                    else stringResource(R.string.active_proxy, label, 0)
+                    stringResource(R.string.active_proxy, label, latency.coerceAtLeast(0))
                 } ?: stringResource(R.string.active_none),
             )
             if (state.portBusy) {
@@ -176,7 +175,6 @@ fun StatusScreen(
             LoadingIndicator(modifier = Modifier.size(32.dp))
         }
         VSpace(24)
-        Box(Modifier.height(8.dp))
     }
 }
 

@@ -225,6 +225,5 @@ private fun isValidPattern(h: String): Boolean {
     val core = h.removePrefix("*.").removePrefix(".")
     if (core.isEmpty() || core.length > 253) return false
     if (core.startsWith(".") || core.endsWith(".") || core.contains("..")) return false
-    return core.all { it.isLetterOrDigit() || it == '-' || it == '.' } &&
-        Rules.match(core, listOf(RuleCfg(core, "x"))) == "x"
+    return core.all { it.isLetterOrDigit() || it == '-' || it == '.' }
 }

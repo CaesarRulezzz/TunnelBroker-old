@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class Server(
     private val router: Router,
-    private val onConnection: (host: String?, proxy: ProxyCfg?) -> Unit = { _, _ -> },
+    private val onConnection: () -> Unit = {},
 ) {
     /** Логин/пароль, которые обязан предъявить локальный клиент. null — без авторизации. */
     @Volatile var localAuth: Pair<String, String>? = null
@@ -115,7 +115,7 @@ class Server(
             val target = Socks5.readRequest(cin)
             host = target.host
             proxy = router.pick(if (target.isIp) null else target.host)
-            onConnection(host, proxy)
+            onConnection()
 
             if (proxy == null) {
                 Socks5.writeReply(cout, Socks5.REP_GENERAL_FAILURE)

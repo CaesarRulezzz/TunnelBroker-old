@@ -9,8 +9,8 @@ import javax.net.ssl.SSLSocketFactory
 
 /**
  * Проверяем не «порт открыт» и не «нас пустили», а «через этот прокси ходит
- * интернет». Три глубины проверки, различающиеся ценой и достоверностью:
- * хендшейк ~30 Б, HTTP ~244 Б, TLS ~6.4 КБ.
+ * интернет». Две глубины проверки, различающиеся ценой и достоверностью:
+ * HTTP ~244 Б, TLS ~6.4 КБ.
  */
 object Prober {
     /** Эталонный эндпоинт Google: 204 и пустое тело, если всё в порядке. */
@@ -29,9 +29,6 @@ object Prober {
 
     /** Насколько глубоко копаем. */
     enum class Kind {
-        /** Только SOCKS5-CONNECT: прокси пустил нас к gstatic. ~30 Б. */
-        Handshake,
-
         /** Открытый HTTP-запрос: ловит «прокси жив, но наружу не ходит». ~244 Б. */
         Http,
 
@@ -39,7 +36,7 @@ object Prober {
         Tls,
     }
 
-    fun probe(proxy: ProxyCfg, timeoutMs: Long, kind: Kind = Kind.Tls): Boolean {
+    fun probe(proxy: ProxyCfg, timeoutMs: Long, kind: Kind): Boolean {
         return try {
             Socket().use { s ->
                 s.tcpNoDelay = true
@@ -54,8 +51,6 @@ object Prober {
                     proxy.user,
                     proxy.pass,
                 )
-                if (kind == Kind.Handshake) return true
-
                 s.soTimeout = HANDSHAKE_TIMEOUT_MS
                 val channel = if (secure) {
                     val factory = SSLSocketFactory.getDefault() as SSLSocketFactory

@@ -53,8 +53,6 @@ data class Config(
     val rules: List<RuleCfg> = emptyList(),
 )
 
-private const val CONFIG_VERSION = 1
-
 fun Config.toJson(): String {
     val proxiesJson = JSONArray()
     for (p in proxies) proxiesJson.put(
@@ -69,15 +67,8 @@ fun Config.toJson(): String {
         .put("primaryId", failover.primaryId ?: JSONObject.NULL)
         .put("secondaryId", failover.secondaryId ?: JSONObject.NULL)
         .put("probeMode", failover.probeMode.name)
-        .put("probeIntervalDownMaxMs", failover.probeIntervalDownMaxMs)
-        .put("probeTimeoutMs", failover.probeTimeoutMs)
-        .put("failThreshold", failover.failThreshold)
-        .put("okThreshold", failover.okThreshold)
-        .put("minDwellMs", failover.minDwellMs)
-        .put("returnCooldownMs", failover.returnCooldownMs)
 
     return JSONObject()
-        .put("version", CONFIG_VERSION)
         .put("listenPort", listenPort)
         .put("localUser", localUser)
         .put("localPass", localPass)
@@ -124,12 +115,6 @@ fun configFromJson(raw: String?): Config {
                 secondaryId = fo.stringOrNull("secondaryId"),
                 probeMode = fo.stringOrNull("probeMode")
                     ?.let { name -> ProbeMode.entries.firstOrNull { it.name == name } } ?: d.probeMode,
-                probeIntervalDownMaxMs = fo.optLong("probeIntervalDownMaxMs", d.probeIntervalDownMaxMs),
-                probeTimeoutMs = fo.optLong("probeTimeoutMs", d.probeTimeoutMs),
-                failThreshold = fo.optInt("failThreshold", d.failThreshold),
-                okThreshold = fo.optInt("okThreshold", d.okThreshold),
-                minDwellMs = fo.optLong("minDwellMs", d.minDwellMs),
-                returnCooldownMs = fo.optLong("returnCooldownMs", d.returnCooldownMs),
             ),
         )
     } catch (t: Throwable) {

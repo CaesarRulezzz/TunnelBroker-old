@@ -44,7 +44,7 @@ class ProxyEngine(private val store: ConfigStore) {
     private val _state = MutableStateFlow(EngineState(port = store.config.listenPort))
     val state: StateFlow<EngineState> = _state.asStateFlow()
 
-    private val server = Server(router) { _, _ -> publish() }
+    private val server = Server(router) { publish() }
     private var scheduler: ScheduledExecutorService? = null
     private var lastConfig: Config = store.config
 
@@ -98,14 +98,18 @@ class ProxyEngine(private val store: ConfigStore) {
     fun probeNow() {
         val cfg = lastConfig
         scheduler?.execute {
-            for (p in cfg.proxies) {
-                val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
-                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
-                val now = System.currentTimeMillis()
-                machine.onProbeResult(p.id, now, ok, deep = kind == Prober.Kind.Tls)
-            }
+            for (p in cfg.proxies) probeOne(p, cfg)
             publish()
         }
+    }
+
+    /** Одна проба: выбор глубины, замер задержки, запись результата. */
+    private fun probeOne(p: ProxyCfg, cfg: Config) {
+        val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
+        val started = System.currentTimeMillis()
+        val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
+        lastLatency[p.id] = System.currentTimeMillis() - started
+        machine.onProbeResult(p.id, System.currentTimeMillis(), ok, deep = kind == Prober.Kind.Tls)
     }
 
     private fun startScheduler() {
@@ -133,14 +137,10 @@ class ProxyEngine(private val store: ConfigStore) {
             val p = cfg.proxies.firstOrNull { it.id == id }
             if (p != null) {
                 probed = true
-                val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
-                val started = System.currentTimeMillis()
-                val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
-                lastLatency[p.id] = System.currentTimeMillis() - started
-                machine.onProbeResult(p.id, System.currentTimeMillis(), ok, deep = kind == Prober.Kind.Tls)
+                probeOne(p, cfg)
             }
         }
-        val activeBefore = router.let { machine.active() }
+        val activeBefore = machine.active()
         val next = machine.pickActive(System.currentTimeMillis(), router.failoverOrder())
         router.updateActive(next)
         // Результат пробы — тоже повод отрисоваться: иначе индикаторы и задержка
