@@ -19,9 +19,9 @@
     <string name="connections">Connections: %1$d</string>
     <string name="error_port">Port %1$d is busy</string>
     <string name="start_on_boot">Start after reboot</string>
-    <string name="start_on_boot_desc">Come up in the background after the phone boots. The tunnel starts if auto-start is on.</string>
+    <string name="start_on_boot_desc">Bring the app up in the background after the phone boots. The tunnel starts if the switch above is on.</string>
     <string name="start_on_launch">Turn the tunnel on when the app starts</string>
-    <string name="start_on_launch_desc">The tunnel starts by itself when you open the app and in the background after a reboot (needs the switch below too).</string>
+    <string name="start_on_launch_desc">The tunnel turns on by itself whenever the app starts: when you open it and after a reboot.</string>
     <string name="battery_hint">If the service stops in the background, allow autostart in system settings</string>
     <string name="battery_settings">Battery settings</string>
     <string name="check_now">Check proxies</string>
@@ -87,6 +87,7 @@
     <string name="notif_active">Active: %1$s · port %2$d</string>
     <string name="notif_no_proxies">No proxies configured</string>
     <string name="notif_no_available">No proxy available</string>
+    <string name="notif_off">Tunnel is off</string>
     <string name="action_open">Open</string>
     <string name="cd_toggle">Turn the tunnel on or off</string>
 </resources>

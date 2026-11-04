@@ -19,9 +19,9 @@
     <string name="connections">Соединений: %1$d</string>
     <string name="error_port">Не удалось занять порт %1$d</string>
     <string name="start_on_boot">Запускать после перезагрузки</string>
-    <string name="start_on_boot_desc">Стартовать в фоне после включения телефона. Туннель поднимется, если включено автовключение.</string>
+    <string name="start_on_boot_desc">Поднимать приложение в фоне после включения телефона. Туннель включится, если включена галка выше.</string>
     <string name="start_on_launch">Включать туннель при запуске приложения</string>
-    <string name="start_on_launch_desc">Туннель поднимается сам при открытии приложения и в фоне после перезагрузки (нужна и галка ниже).</string>
+    <string name="start_on_launch_desc">Туннель включается сам, когда приложение стартует: при открытии и после перезагрузки телефона.</string>
     <string name="battery_hint">Если сервис останавливается в фоне — разрешите автозапуск в настройках системы</string>
     <string name="battery_settings">Настройки батареи</string>
     <string name="check_now">Проверить прокси</string>
@@ -87,6 +87,7 @@
     <string name="notif_active">Активный: %1$s · порт %2$d</string>
     <string name="notif_no_proxies">Прокси не настроены</string>
     <string name="notif_no_available">Нет доступных прокси</string>
+    <string name="notif_off">Туннель выключен</string>
     <string name="action_open">Открыть</string>
     <string name="cd_toggle">Включить или выключить туннель</string>
 </resources>

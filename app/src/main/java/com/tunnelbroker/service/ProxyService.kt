@@ -42,18 +42,20 @@ class ProxyService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        start(foreground = true)
+        // После перезагрузки сервис поднимается и без туннеля: приложение в фоне,
+        // туннель включает галка «включать при запуске». Ручной старт из UI всегда с туннелем.
+        val tunnel = intent?.getBooleanExtra(EXTRA_TUNNEL, false)
+            ?: (application as App).store.config.startOnLaunch
+        start(foreground = true, tunnel = tunnel)
         scope.launch {
-            engine.state.collectLatest { st ->
-                if (st.running) notifyIfChanged(st)
-            }
+            engine.state.collectLatest { st -> notifyIfChanged(st) }
         }
         // START_STICKY: система поднимет сервис заново, onStartCommand идемпотентен.
         return START_STICKY
     }
 
-    private fun start(foreground: Boolean) {
-        if (!engine.isRunning) engine.start()
+    private fun start(foreground: Boolean, tunnel: Boolean) {
+        if (tunnel && !engine.isRunning) engine.start()
         if (foreground) {
             val type = if (Build.VERSION.SDK_INT >= 34) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -89,12 +91,23 @@ class ProxyService : LifecycleService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val stop = PendingIntent.getService(
-            this, 1,
-            Intent(this, ProxyService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val toggle = if (st.running) {
+            PendingIntent.getService(
+                this, 1,
+                Intent(this, ProxyService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ) to getString(R.string.action_stop)
+        } else {
+            PendingIntent.getService(
+                this, 1,
+                Intent(this, ProxyService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_TUNNEL, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ) to getString(R.string.action_start)
+        }
         val text = when {
+            !st.running -> getString(R.string.notif_off)
             st.activeLabel != null -> getString(R.string.notif_active, st.activeLabel, st.port)
             st.proxies.isEmpty() -> getString(R.string.notif_no_proxies)
             else -> getString(R.string.notif_no_available)
@@ -105,7 +118,7 @@ class ProxyService : LifecycleService() {
             .setContentText(text)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.action_open), open).build())
-            .addAction(Notification.Action.Builder(null, getString(R.string.action_stop), stop).build())
+            .addAction(Notification.Action.Builder(null, toggle.second, toggle.first).build())
             .setOngoing(true)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
@@ -126,10 +139,15 @@ class ProxyService : LifecycleService() {
         const val CHANNEL_ID = "tunnel"
         const val NOTIF_ID = 1
         const val ACTION_STOP = "com.tunnelbroker.action.STOP"
+        const val ACTION_START = "com.tunnelbroker.action.START"
+        const val EXTRA_TUNNEL = "tunnel"
         private const val THROTTLE_MS = 5_000L
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, ProxyService::class.java))
+        /** [tunnel] = false поднимает сервис без туннеля (так стартует автозапуск). */
+        fun start(context: Context, tunnel: Boolean = true) {
+            context.startForegroundService(
+                Intent(context, ProxyService::class.java).putExtra(EXTRA_TUNNEL, tunnel)
+            )
         }
 
         fun stop(context: Context) {
