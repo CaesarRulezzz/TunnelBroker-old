@@ -28,9 +28,12 @@ class Router(
         val byId = cfg.proxies.associateBy { it.id }
         val ruleId = host?.let { Rules.match(it, cfg.rules) }
         if (ruleId != null && !isKnownDown(ruleId)) byId[ruleId]?.let { return it }
-        val activeId = activeFailoverId ?: cfg.failover.primaryId ?: cfg.failover.secondaryId
-        return activeId?.let { byId[it] }
-            ?: byId[cfg.failover.primaryId]
+        activeFailoverId?.let { byId[it] }?.let { return it }
+        // Подтверждённого нет: берём первый по приоритету, про который проба ещё не сказала
+        // «лежит». Иначе закрытый основной прокси забирал бы весь трафик, хотя резерв жив.
+        failoverOrder().firstOrNull { !isKnownDown(it) }?.let { byId[it] }?.let { return it }
+        // Все известны как лежащие — отдаём хоть что-то: отказ клиенту хуже попытки.
+        return byId[cfg.failover.primaryId]
             ?: byId[cfg.failover.secondaryId]
             ?: cfg.proxies.firstOrNull()
     }

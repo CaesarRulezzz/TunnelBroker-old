@@ -15,6 +15,7 @@ import com.tunnelbroker.MainActivity
 import com.tunnelbroker.R
 import com.tunnelbroker.core.EngineState
 import com.tunnelbroker.core.ProxyEngine
+import com.tunnelbroker.core.TunnelState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,11 +105,12 @@ class ProxyService : LifecycleService() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ) to getString(R.string.action_start)
         }
-        val text = when {
-            !st.running -> getString(R.string.notif_off)
-            st.activeLabel != null -> getString(R.string.notif_active, st.activeLabel, st.port)
-            st.fallbackLabel != null -> getString(R.string.notif_unverified, st.fallbackLabel, st.port)
-            else -> getString(R.string.notif_no_proxies)
+        val text = when (st.tunnel) {
+            TunnelState.Off -> getString(R.string.notif_off)
+            TunnelState.NoProxies -> getString(R.string.notif_no_proxies)
+            TunnelState.Verified -> getString(R.string.notif_active, st.activeLabel.orEmpty(), st.port)
+            TunnelState.Unverified -> getString(R.string.notif_unverified, st.fallbackLabel.orEmpty(), st.port)
+            TunnelState.NoProxy -> getString(R.string.notif_no_available)
         }
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -125,7 +127,7 @@ class ProxyService : LifecycleService() {
 
     /** Не чаще раза в 5 с и только при смене текста — уведомление не должно дёргаться. */
     private fun notifyIfChanged(st: EngineState) {
-        val key = "${st.activeLabel}:${st.fallbackLabel}:${st.port}"
+        val key = "${st.tunnel}:${st.activeLabel}:${st.fallbackLabel}:${st.port}"
         val now = System.currentTimeMillis()
         if (key == lastText && now - lastNotifyMs < THROTTLE_MS) return
         lastText = key

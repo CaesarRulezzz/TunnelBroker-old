@@ -2,6 +2,9 @@ package com.tunnelbroker.core
 
 import com.tunnelbroker.data.ProxyCfg
 import java.io.InputStream
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLException
 import java.net.InetSocketAddress
 import java.net.Socket
 import javax.net.ssl.SSLSocket
@@ -38,7 +41,29 @@ object Prober {
         Tls,
     }
 
-    fun probe(proxy: ProxyCfg, timeoutMs: Long, kind: Kind): Boolean {
+    /** Почему проба не прошла. Нужно, чтобы отказ был виден человеку, а не тонул в `false`. */
+    enum class Failure {
+        /** Прокси не принял TCP-соединение: не запущен или не тот порт. */
+        Connect,
+
+        /** Соединение принято, но за отведённое время никто не ответил: медленный Tor. */
+        Timeout,
+
+        /** Прокси отказал в CONNECT (свой код ответа SOCKS5). */
+        Refused,
+
+        /** Прокси пропустил CONNECT, но TLS-рукопожатие не удалось. */
+        Tls,
+
+        /** Ответ пришёл, но не тот, что ждём: 200/302/511 вместо 204. */
+        Response,
+
+        /** Что-то ещё. */
+        Other,
+    }
+
+    /** null — прокси жив и пропускает трафик; иначе причина отказа. */
+    fun probe(proxy: ProxyCfg, timeoutMs: Long, kind: Kind): Failure? {
         return try {
             Socket().use { s ->
                 s.tcpNoDelay = true
@@ -69,10 +94,18 @@ object Prober {
                     "Connection: close\r\n\r\n"
                 channel.outputStream.write(request.toByteArray(Charsets.US_ASCII))
                 channel.outputStream.flush()
-                isOk(channel.getInputStream())
+                if (isOk(channel.getInputStream())) null else Failure.Response
             }
+        } catch (e: Socks5Exception) {
+            Failure.Refused
+        } catch (e: SocketTimeoutException) {
+            Failure.Timeout
+        } catch (e: ConnectException) {
+            Failure.Connect
+        } catch (e: SSLException) {
+            Failure.Tls
         } catch (t: Throwable) {
-            false
+            Failure.Other
         }
     }
 

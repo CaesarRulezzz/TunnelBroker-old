@@ -3,6 +3,7 @@ package com.tunnelbroker
 import com.tunnelbroker.core.Prober
 import com.tunnelbroker.data.ProxyCfg
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.Closeable
@@ -49,7 +50,7 @@ class ProberTest {
     fun slowHandshakeIsNotMistakenForDeadProxy() {
         SlowSocks5(delayMs = 2_000).use { srv ->
             val proxy = ProxyCfg(id = "slow", label = "slow", host = "127.0.0.1", port = srv.port)
-            assertTrue(
+            assertNull(
                 "рукопожатие должно ждать свой таймаут, а не 800 мс connect",
                 Prober.probe(proxy, timeoutMs = 800, kind = Prober.Kind.Http),
             )

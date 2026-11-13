@@ -9,6 +9,7 @@ import com.tunnelbroker.data.ProxyCfg
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -19,7 +20,48 @@ data class ProxyStatus(
     val up: Boolean,
     val latencyMs: Long,
     val isActive: Boolean,
+    /** Почему последняя проба не прошла; null — прошла или ещё не было. */
+    val failure: Prober.Failure? = null,
 )
+
+/** Что показать про туннель. Одна точка правды вместо набора флагов в UI. */
+enum class TunnelState {
+    /** Выключен. */
+    Off,
+
+    /** Прокси не настроены — проверять нечего. */
+    NoProxies,
+
+    /** Проба подтвердила живой прокси. */
+    Verified,
+
+    /** Прокси не подтверждён, но доказательства жизни есть: прошёл трафик или проба
+     *  ещё не отработала. Так выглядит медленный Tor. */
+    Unverified,
+
+    /** Всё проверено, всё лежит, трафика нет — туннель не работает. */
+    NoProxy,
+}
+
+/**
+ * Что показать пользователю. Вынесено в чистую функцию, чтобы правило можно было
+ * проверить тестом: UI и уведомление больше не решают это каждая по-своему.
+ */
+fun tunnelState(
+    running: Boolean,
+    proxyCount: Int,
+    activeId: String?,
+    fallbackId: String?,
+    fallbackAlive: Boolean,
+    fallbackUnknown: Boolean,
+): TunnelState = when {
+    !running -> TunnelState.Off
+    proxyCount == 0 -> TunnelState.NoProxies
+    activeId != null -> TunnelState.Verified
+    fallbackId == null -> TunnelState.NoProxy
+    fallbackAlive || fallbackUnknown -> TunnelState.Unverified
+    else -> TunnelState.NoProxy
+}
 
 data class EngineState(
     val running: Boolean = false,
@@ -30,17 +72,12 @@ data class EngineState(
     /** Прокси, через который реально идёт трафик, пока подтверждённых нет. */
     val fallbackId: String? = null,
     val fallbackLabel: String? = null,
+    val tunnel: TunnelState = TunnelState.Off,
     val proxies: List<ProxyStatus> = emptyList(),
     val connections: Int = 0,
     val portBusy: Boolean = false,
     val config: Config = Config(),
-) {
-    /**
-     * Туннель поднят и куда-то ходит, но ни одна проба это не подтвердила.
-     * Так выглядит медленный прокси (Tor): проверка не проходит, а соединения живут.
-     */
-    val unverified: Boolean get() = running && activeId == null && fallbackId != null
-}
+)
 
 /**
  * Склейка: сервер + планировщик проб + состояние для UI. Живёт в Application,
@@ -57,7 +94,17 @@ class ProxyEngine(
     private val _state = MutableStateFlow(EngineState(port = store.config.listenPort))
     val state: StateFlow<EngineState> = _state.asStateFlow()
 
-    private val server = Server(router) { publish() }
+    /** Когда прокси последний раз реально пропустил соединение: id -> мс. */
+    private val lastTrafficOk = ConcurrentHashMap<String, Long>()
+
+    private val server = Server(router, onConnection = { publish() }, onUpstreamOk = { id ->
+        val now = System.currentTimeMillis()
+        val prev = lastTrafficOk[id] ?: 0
+        lastTrafficOk[id] = now
+        // Показываем «активен» сразу, но не перерисовываем состояние на каждое
+        // соединение: только когда доказательство жизни появилось после долгой тишины.
+        if (now - prev > TRAFFIC_TRUST_MS) publish()
+    })
     private var scheduler: ScheduledExecutorService? = null
     private var lastConfig: Config = store.config
     private var lastScreenOn: Boolean? = null
@@ -123,9 +170,17 @@ class ProxyEngine(
         val interval = probeIntervalMs(cfg.failover)
         val kind = kindFor(cfg.failover.probeMode, p.id, now, interval)
         val started = System.currentTimeMillis()
-        val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
+        val failure = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
         lastLatency[p.id] = System.currentTimeMillis() - started
-        machine.onProbeResult(p.id, System.currentTimeMillis(), ok, interval, deep = kind == Prober.Kind.Tls)
+        lastFailure[p.id] = failure
+        if (failure != null) {
+            // Log.w переживает R8 (d/v вырезаются) — это единственный след отказа в release.
+            Log.w(TAG, "probe ${p.label} (${p.host}:${p.port}) failed: $failure, ${lastLatency[p.id]} ms")
+        }
+        machine.onProbeResult(
+            p.id, System.currentTimeMillis(), failure == null, interval,
+            deep = kind == Prober.Kind.Tls,
+        )
     }
 
     /** Живой прокси не дёргаем чаще минуты: каждая проба идёт через прокси и стоит трафика. */
@@ -181,6 +236,7 @@ class ProxyEngine(
     }
 
     private val lastLatency = HashMap<String, Long>()
+    private val lastFailure = HashMap<String, Prober.Failure?>()
 
     /** Состояние всегда — проекция конфига и здоровья, даже когда движок не запущен:
      *  иначе UI показывает пустые списки и правки строятся из дефолтов, затирая конфиг. */
@@ -195,6 +251,12 @@ class ProxyEngine(
         // Подтверждённых нет, а Router всё равно отправляет трафик в основной прокси:
         // показываем, куда именно, иначе UI врёт «нет доступных прокси» при живом туннеле.
         val fallback = if (server.isRunning && active == null) router.pick(null) else null
+        val now = System.currentTimeMillis()
+        val fallbackAlive = fallback?.let { p ->
+            now - (lastTrafficOk[p.id] ?: 0) <= TRAFFIC_TRUST_MS
+        } == true
+        // Ещё не опрошенный прокси — не «лежит»: пока проба не отработала, мы просто не знаем.
+        val fallbackUnknown = fallback != null && !machine.isKnownDown(fallback.id)
         val inUse = active ?: fallback?.id
         val statuses = cfg.proxies.map { p ->
             ProxyStatus(
@@ -203,6 +265,7 @@ class ProxyEngine(
                 up = machine.isUp(p.id),
                 latencyMs = lastLatency[p.id] ?: -1,
                 isActive = p.id == inUse,
+                failure = lastFailure[p.id],
             )
         }
         _state.value = _state.value.copy(
@@ -212,6 +275,14 @@ class ProxyEngine(
             activeLabel = cfg.proxies.firstOrNull { it.id == active }?.label,
             fallbackId = fallback?.id,
             fallbackLabel = fallback?.label,
+            tunnel = tunnelState(
+                running = server.isRunning,
+                proxyCount = cfg.proxies.size,
+                activeId = active,
+                fallbackId = fallback?.id,
+                fallbackAlive = fallbackAlive,
+                fallbackUnknown = fallbackUnknown,
+            ),
             proxies = statuses,
             connections = server.connectionCount,
             config = cfg,
@@ -221,5 +292,9 @@ class ProxyEngine(
     private companion object {
         const val TAG = "tb-engine"
         const val TICK_MS = 250L
+
+        /** Сколько верим реальному трафику, если проба не проходит. Дольше — считаем,
+         *  что туннель не работает: жёлтый статус не должен гореть над мёртвым прокси. */
+        const val TRAFFIC_TRUST_MS = 120_000L
     }
 }

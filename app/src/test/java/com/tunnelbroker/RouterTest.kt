@@ -52,6 +52,19 @@ class RouterTest {
     }
 
     @Test
+    fun knownDownPrimaryIsSkippedForLiveSecondary() {
+        // AG VPN закрыт, Orbot не подтверждён пробой, но и не «лежит»: трафик должен идти в Orbot.
+        val r = Router(cfg(), activeFailoverId = null, isKnownDown = { it == "a" })
+        assertEquals("b", r.pick("example.com")?.id)
+    }
+
+    @Test
+    fun allKnownDownStillPicksPrimary() {
+        val r = Router(cfg(), activeFailoverId = null, isKnownDown = { true })
+        assertEquals("отказ хуже попытки", "a", r.pick(null)?.id)
+    }
+
+    @Test
     fun noProxiesGivesNull() {
         val r = Router(Config(), activeFailoverId = null)
         assertNull(r.pick("example.com"))

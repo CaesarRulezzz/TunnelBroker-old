@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class Server(
     private val router: Router,
     private val onConnection: () -> Unit = {},
+    /** Прокси принял CONNECT и пропускает трафик — единственное честное доказательство, что он жив. */
+    private val onUpstreamOk: (String) -> Unit = {},
 ) {
     /** Логин/пароль, которые обязан предъявить локальный клиент. null — без авторизации. */
     @Volatile var localAuth: Pair<String, String>? = null
@@ -143,6 +145,7 @@ class Server(
                 return
             }
 
+            proxy.let { onUpstreamOk(it.id) }
             upstream.soTimeout = 0
             client.soTimeout = 0
             Socks5.writeReply(cout, Socks5.REP_SUCCESS)

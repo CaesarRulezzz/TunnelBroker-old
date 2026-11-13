@@ -9,6 +9,7 @@
     <string name="state_on">Подключено</string>
     <string name="state_off">Выключено</string>
     <string name="state_unverified">Подключено, не проверено</string>
+    <string name="state_no_proxy">Нет доступных прокси</string>
     <string name="state_no_proxies">Добавьте хотя бы один прокси</string>
     <string name="action_start">Включить</string>
     <string name="action_stop">Выключить</string>
@@ -56,6 +57,12 @@
     <string name="proxy_up">доступен</string>
     <string name="proxy_down">недоступен</string>
     <string name="proxy_unverified">не проверен</string>
+    <string name="probe_fail_connect">нет соединения</string>
+    <string name="probe_fail_timeout">прокси не ответил</string>
+    <string name="probe_fail_refused">прокси отказал</string>
+    <string name="probe_fail_tls">сбой TLS</string>
+    <string name="probe_fail_response">не тот ответ</string>
+    <string name="probe_fail_other">ошибка проверки</string>
 
     <string name="rules_title">Правила</string>
     <string name="rules_empty">Правил нет. Весь трафик идёт через активный прокси.</string>
@@ -91,6 +98,7 @@
     <string name="notif_active">Активный: %1$s · порт %2$d</string>
     <string name="notif_no_proxies">Прокси не настроены</string>
     <string name="notif_unverified">Активный: %1$s · порт %2$d · не проверен</string>
+    <string name="notif_no_available">Нет доступных прокси</string>
     <string name="notif_off">Туннель выключен</string>
     <string name="action_open">Открыть</string>
     <string name="cd_toggle">Включить или выключить туннель</string>

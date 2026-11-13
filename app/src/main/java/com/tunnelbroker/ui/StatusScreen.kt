@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +32,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tunnelbroker.R
 import com.tunnelbroker.core.EngineState
+import com.tunnelbroker.core.Prober
 import com.tunnelbroker.core.ProxyStatus
+import com.tunnelbroker.core.TunnelState
 import com.tunnelbroker.data.ProbeMode
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -49,11 +50,17 @@ fun StatusScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val headline = when {
-        !state.running -> stringResource(R.string.state_off)
-        state.proxies.isEmpty() -> stringResource(R.string.state_no_proxies)
-        state.unverified -> stringResource(R.string.state_unverified)
-        else -> stringResource(R.string.state_on)
+    val headline = when (state.tunnel) {
+        TunnelState.Off -> stringResource(R.string.state_off)
+        TunnelState.NoProxies -> stringResource(R.string.state_no_proxies)
+        TunnelState.Verified -> stringResource(R.string.state_on)
+        TunnelState.Unverified -> stringResource(R.string.state_unverified)
+        TunnelState.NoProxy -> stringResource(R.string.state_no_proxy)
+    }
+    val headlineColor = when (state.tunnel) {
+        TunnelState.Unverified -> StatusWarn
+        TunnelState.NoProxy -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val scale by animateFloatAsState(if (state.running) 1f else 0.94f, label = "toggleScale")
     val buttonColor by animateColorAsState(
@@ -72,7 +79,7 @@ fun StatusScreen(
         Text(
             text = headline,
             style = MaterialTheme.typography.displaySmall,
-            color = if (state.unverified) StatusWarn else MaterialTheme.colorScheme.onSurface,
+            color = headlineColor,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )
@@ -102,13 +109,13 @@ fun StatusScreen(
             VSpace(8)
             LabeledValue(
                 label = stringResource(R.string.tab_status),
-                value = when {
-                    state.activeLabel != null -> {
+                value = when (state.tunnel) {
+                    TunnelState.Verified -> {
                         val latency = state.proxies.firstOrNull { it.id == state.activeId }?.latencyMs ?: -1
-                        stringResource(R.string.active_proxy, state.activeLabel, latency.coerceAtLeast(0))
+                        stringResource(R.string.active_proxy, state.activeLabel.orEmpty(), latency.coerceAtLeast(0))
                     }
-                    state.fallbackLabel != null ->
-                        stringResource(R.string.active_unverified, state.fallbackLabel)
+                    TunnelState.Unverified ->
+                        stringResource(R.string.active_unverified, state.fallbackLabel.orEmpty())
                     else -> stringResource(R.string.active_none)
                 },
             )
@@ -125,7 +132,8 @@ fun StatusScreen(
         if (state.proxies.isNotEmpty()) {
             VSpace(12)
             SectionCard {
-                for (p in state.proxies) ProxyRow(p, showActive = true)
+                val warn = state.tunnel == TunnelState.Unverified
+                for (p in state.proxies) ProxyRow(p, showActive = true, warnInUse = warn)
                 VSpace(4)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onCheck) { Text(stringResource(R.string.check_now)) }
@@ -181,23 +189,19 @@ fun StatusScreen(
             }
         }
 
-        if (state.running && state.unverified) {
-            VSpace(16)
-            LoadingIndicator(modifier = Modifier.size(32.dp))
-        }
         VSpace(24)
     }
 }
 
 @Composable
-fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
+fun ProxyRow(p: ProxyStatus, showActive: Boolean, warnInUse: Boolean = false) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusDot(up = p.up, probed = p.latencyMs >= 0, active = p.isActive)
+        StatusDot(up = p.up, probed = p.latencyMs >= 0, active = p.isActive && warnInUse)
         HSpace(10)
         Column(Modifier.weight(1f)) {
             Text(
@@ -207,7 +211,8 @@ fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
             Text(
                 text = when {
                     p.up -> stringResource(R.string.proxy_up)
-                    p.isActive -> stringResource(R.string.proxy_unverified)
+                    p.isActive && warnInUse -> stringResource(R.string.proxy_unverified)
+                    p.failure != null -> stringResource(p.failure!!.descRes())
                     else -> stringResource(R.string.proxy_down)
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -230,6 +235,15 @@ fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
             )
         }
     }
+}
+
+private fun Prober.Failure.descRes() = when (this) {
+    Prober.Failure.Connect -> R.string.probe_fail_connect
+    Prober.Failure.Timeout -> R.string.probe_fail_timeout
+    Prober.Failure.Refused -> R.string.probe_fail_refused
+    Prober.Failure.Tls -> R.string.probe_fail_tls
+    Prober.Failure.Response -> R.string.probe_fail_response
+    Prober.Failure.Other -> R.string.probe_fail_other
 }
 
 private fun ProbeMode.titleRes() = when (this) {

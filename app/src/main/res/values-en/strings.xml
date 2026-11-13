@@ -9,6 +9,7 @@
     <string name="state_on">Connected</string>
     <string name="state_off">Off</string>
     <string name="state_unverified">Connected, not verified</string>
+    <string name="state_no_proxy">No proxy available</string>
     <string name="state_no_proxies">Add at least one proxy</string>
     <string name="action_start">Turn on</string>
     <string name="action_stop">Turn off</string>
@@ -56,6 +57,12 @@
     <string name="proxy_up">up</string>
     <string name="proxy_down">down</string>
     <string name="proxy_unverified">not verified</string>
+    <string name="probe_fail_connect">no connection</string>
+    <string name="probe_fail_timeout">no answer from proxy</string>
+    <string name="probe_fail_refused">proxy refused</string>
+    <string name="probe_fail_tls">TLS failure</string>
+    <string name="probe_fail_response">wrong response</string>
+    <string name="probe_fail_other">check failed</string>
 
     <string name="rules_title">Rules</string>
     <string name="rules_empty">No rules. All traffic goes through the active proxy.</string>
@@ -91,6 +98,7 @@
     <string name="notif_active">Active: %1$s · port %2$d</string>
     <string name="notif_no_proxies">No proxies configured</string>
     <string name="notif_unverified">Active: %1$s · port %2$d · not verified</string>
+    <string name="notif_no_available">No proxy available</string>
     <string name="notif_off">Tunnel is off</string>
     <string name="action_open">Open</string>
     <string name="cd_toggle">Turn the tunnel on or off</string>
