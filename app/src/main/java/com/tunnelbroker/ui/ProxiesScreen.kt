@@ -85,7 +85,11 @@ fun ProxiesScreen(
                 ListItem(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     leadingContent = {
-                        StatusDot(up = st?.up == true, probed = (st?.latencyMs ?: -1) >= 0)
+                        StatusDot(
+                            up = st?.up == true,
+                            probed = (st?.latencyMs ?: -1) >= 0,
+                            active = st?.isActive == true,
+                        )
                     },
                     supportingContent = { Text("${p.host}:${p.port}" + (role?.let { " · $it" } ?: "")) },
                 ) { Text(p.label.ifEmpty { p.id }) }

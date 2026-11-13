@@ -12,3 +12,6 @@ keystore.properties
 *.jks
 *.keystore
 dist/
+
+# gradle user home на этой машине (~/.gradle read-only)
+.gradle-home/

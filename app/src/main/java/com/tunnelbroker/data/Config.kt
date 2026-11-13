@@ -13,26 +13,29 @@ data class ProxyCfg(
 )
 
 /**
- * Чем проверяем живость прокси. Интервал пробы — часть режима, потому что от типа
- * пробы зависит её цена: гонять TLS каждые 3 с — это 15 МБ/ч на два прокси.
+ * Чем проверяем живость прокси. От типа пробы зависит её цена, поэтому Combo
+ * чередует дешёвую HTTP-пробу с глубокой TLS.
  * Числа в комментариях — замеры на телефоне через AG VPN и Orbot.
  */
-enum class ProbeMode(val upIntervalMs: Long) {
+enum class ProbeMode {
     /** SOCKS5 + GET http://gstatic/generate_204: 244 Б, +0 мс. Подмену captive portal не заметит. */
-    Http(3_000),
+    Http,
 
     /** SOCKS5 + TLS + GET https://: 6,4 КБ, +60…135 мс. Проверяет сертификат. */
-    Tls(30_000),
+    Tls,
 
-    /** HTTP (244 Б) каждые 3 с, TLS — раз в минуту. Быстрый отказ при честной проверке. */
-    Combo(3_000),
+    /** HTTP на каждой проверке, TLS — каждая пятая. Дешёвый отказ при честной проверке. */
+    Combo,
 }
 
 data class FailoverCfg(
     val primaryId: String? = null,
     val secondaryId: String? = null,
     val probeMode: ProbeMode = ProbeMode.Combo,
-    val probeIntervalDownMaxMs: Long = 30_000,
+    /** Живой прокси проверяем раз в минуту, пока экран включён. */
+    val probeIntervalOnMs: Long = 60_000,
+    /** Экран выключен — раз в 5 минут: пробы ходят через прокси и стоят трафика. */
+    val probeIntervalOffMs: Long = 300_000,
     val probeTimeoutMs: Long = 800,
     val failThreshold: Int = 2,
     val okThreshold: Int = 2,

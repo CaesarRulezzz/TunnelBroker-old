@@ -12,9 +12,11 @@ import org.junit.Test
 
 class HealthStateMachineTest {
 
+    /** Интервал живого прокси с включённым экраном — дефолт из FailoverCfg. */
+    private val probeInterval = 60_000L
+
     private val cfg = FailoverCfg(
         probeMode = ProbeMode.Http,
-        probeIntervalDownMaxMs = 30_000,
         failThreshold = 2,
         okThreshold = 2,
         minDwellMs = 0,
@@ -25,13 +27,13 @@ class HealthStateMachineTest {
         HealthStateMachine(cfg).also { it.syncIds(ids.toList()) }
 
     private fun HealthStateMachine.bringUp(id: String, at: Long) {
-        onProbeResult(id, at, true)
-        onProbeResult(id, at + 1, true)
+        onProbeResult(id, at, true, probeInterval)
+        onProbeResult(id, at + 1, true, probeInterval)
     }
 
     private fun HealthStateMachine.bringDown(id: String, at: Long) {
-        onProbeResult(id, at, false)
-        onProbeResult(id, at + 1, false)
+        onProbeResult(id, at, false, probeInterval)
+        onProbeResult(id, at + 1, false, probeInterval)
     }
 
     @Test
@@ -40,19 +42,19 @@ class HealthStateMachineTest {
         m.bringUp("a", 0)
         assertTrue("2 успеха -> UP", m.isUp("a"))
 
-        m.onProbeResult("a", 4_000, false)
+        m.onProbeResult("a", 4_000, false, probeInterval)
         assertTrue("1 фейл -> остаётся UP", m.isUp("a"))
 
-        m.onProbeResult("a", 7_000, false)
+        m.onProbeResult("a", 7_000, false, probeInterval)
         assertFalse("2 фейла -> DOWN", m.isUp("a"))
     }
 
     @Test
-    fun upProxyIsProbedAtFixedInterval() {
+    fun upProxyIsProbedAtGivenInterval() {
         val m = machine("a")
         m.bringUp("a", 0)
-        m.onProbeResult("a", 5_000, true)
-        assertEquals(8_000, m.health("a").nextProbeAtMs)
+        m.onProbeResult("a", 5_000, true, probeInterval)
+        assertEquals("проба в 5 с, следующая через интервал", 5_000 + probeInterval, m.health("a").nextProbeAtMs)
     }
 
     @Test
@@ -61,12 +63,12 @@ class HealthStateMachineTest {
         var now = 0L
         val intervals = ArrayList<Long>()
         repeat(6) {
-            m.onProbeResult("a", now, false)
+            m.onProbeResult("a", now, false, probeInterval)
             val next = m.health("a").nextProbeAtMs
             intervals += next - now
             now = next
         }
-        assertEquals(listOf(4_000L, 8_000L, 16_000L, 30_000L, 30_000L, 30_000L), intervals)
+        assertEquals("бэкофф растёт до интервала живого прокси и не чаще его", listOf(4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L), intervals)
     }
 
     @Test
@@ -153,35 +155,54 @@ class HealthStateMachineTest {
     @Test
     fun comboAlternatesCheapAndDeepProbes() {
         val combo = HealthStateMachine(FailoverCfg(probeMode = ProbeMode.Combo)).also { it.syncIds(listOf("a")) }
-        assertEquals("первая проба всегда глубокая", true, combo.needsDeepProbe("a", 0))
-        combo.onProbeResult("a", 0, true, deep = true)
-        assertEquals("сразу после глубокой идут дешёвые", false, combo.needsDeepProbe("a", 3_000))
-        repeat(19) { combo.onProbeResult("a", 3_000, true) }
-        assertEquals("через 3 с после глубокой — ещё рано", false, combo.needsDeepProbe("a", 3_000))
-        combo.onProbeResult("a", 59_000, true)
-        assertEquals("за секунду до минуты — рано", false, combo.needsDeepProbe("a", 59_000))
-        combo.onProbeResult("a", 60_000, true)
-        assertEquals("ровно через минуту — снова глубокая", true, combo.needsDeepProbe("a", 60_000))
+        assertEquals("первая проба всегда глубокая", true, combo.needsDeepProbe("a", 0, probeInterval))
+        combo.onProbeResult("a", 0, true, probeInterval, deep = true)
+        assertEquals("сразу после глубокой идут дешёвые", false, combo.needsDeepProbe("a", probeInterval, probeInterval))
+        combo.onProbeResult("a", 60_000, true, probeInterval)
+        assertEquals("через минуту после глубокой — ещё рано", false, combo.needsDeepProbe("a", 60_000, probeInterval))
+        combo.onProbeResult("a", 120_000, true, probeInterval)
+        assertEquals(
+            "четыре интервала после глубокой — ещё рано",
+            false,
+            combo.needsDeepProbe("a", 4 * probeInterval, probeInterval),
+        )
+        assertEquals(
+            "глубокая — каждая пятая проба, а не раз в минуту",
+            true,
+            combo.needsDeepProbe("a", 5 * probeInterval, probeInterval),
+        )
     }
 
     @Test
-    fun comboIntervalIsFastWhileTlsIsSlow() {
-        assertEquals(3_000, ProbeMode.Combo.upIntervalMs)
-        assertEquals(3_000, ProbeMode.Http.upIntervalMs)
-        assertEquals(30_000, ProbeMode.Tls.upIntervalMs)
+    fun screenOnMakesEveryProbeDueImmediately() {
+        val m = machine("a", "b")
+        m.bringUp("a", 0)
+        m.bringUp("b", 0)
+        assertTrue("после проб ждём отведённый интервал", m.nextWakeMs() > 5_000)
+
+        m.rescheduleAll(5_000)
+        assertEquals("экран включился — пробы срочные", 5_000, m.nextWakeMs())
+        assertEquals("a", m.due(5_000))
+    }
+
+    @Test
+    fun intervalsBecomeLongerWhenScreenIsOff() {
+        val d = FailoverCfg()
+        assertEquals("экран включён — минута", 60_000, d.probeIntervalOnMs)
+        assertEquals("экран выключен — пять минут", 300_000, d.probeIntervalOffMs)
     }
 
     @Test
     fun dueReturnsEarliestProbe() {
         val m = machine("a", "b")
         assertEquals("a", m.due(0))
-        m.onProbeResult("a", 0, false)
+        m.onProbeResult("a", 0, false, probeInterval)
         assertEquals("b ещё ни разу не опрошен — он следующий", "b", m.due(1_000))
         assertEquals("a ждёт до 4000, b не опрошен вовсе", 0, m.nextWakeMs())
-        m.onProbeResult("b", 1_000, false)
+        m.onProbeResult("b", 1_000, false, probeInterval)
         assertEquals(4_000, m.nextWakeMs())
         assertEquals("a", m.due(4_000))
-        m.onProbeResult("a", 4_000, false)
+        m.onProbeResult("a", 4_000, false, probeInterval)
         assertEquals("теперь черед b, его проба в 5000", "b", m.due(5_000))
         assertEquals(5_000, m.nextWakeMs())
     }

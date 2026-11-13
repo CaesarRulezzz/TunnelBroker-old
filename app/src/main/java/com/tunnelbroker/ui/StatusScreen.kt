@@ -52,7 +52,7 @@ fun StatusScreen(
     val headline = when {
         !state.running -> stringResource(R.string.state_off)
         state.proxies.isEmpty() -> stringResource(R.string.state_no_proxies)
-        !state.anyUp -> stringResource(R.string.state_no_proxy)
+        state.unverified -> stringResource(R.string.state_unverified)
         else -> stringResource(R.string.state_on)
     }
     val scale by animateFloatAsState(if (state.running) 1f else 0.94f, label = "toggleScale")
@@ -72,6 +72,7 @@ fun StatusScreen(
         Text(
             text = headline,
             style = MaterialTheme.typography.displaySmall,
+            color = if (state.unverified) StatusWarn else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )
@@ -101,10 +102,15 @@ fun StatusScreen(
             VSpace(8)
             LabeledValue(
                 label = stringResource(R.string.tab_status),
-                value = state.activeLabel?.let { label ->
-                    val latency = state.proxies.firstOrNull { it.id == state.activeId }?.latencyMs ?: -1
-                    stringResource(R.string.active_proxy, label, latency.coerceAtLeast(0))
-                } ?: stringResource(R.string.active_none),
+                value = when {
+                    state.activeLabel != null -> {
+                        val latency = state.proxies.firstOrNull { it.id == state.activeId }?.latencyMs ?: -1
+                        stringResource(R.string.active_proxy, state.activeLabel, latency.coerceAtLeast(0))
+                    }
+                    state.fallbackLabel != null ->
+                        stringResource(R.string.active_unverified, state.fallbackLabel)
+                    else -> stringResource(R.string.active_none)
+                },
             )
             if (state.portBusy) {
                 VSpace(8)
@@ -159,6 +165,11 @@ fun StatusScreen(
                 text = stringResource(R.string.probe_title),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Text(
+                text = stringResource(R.string.probe_schedule),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             VSpace(4)
             for (mode in ProbeMode.entries) {
                 ChoiceRow(
@@ -170,7 +181,7 @@ fun StatusScreen(
             }
         }
 
-        if (state.running && !state.anyUp) {
+        if (state.running && state.unverified) {
             VSpace(16)
             LoadingIndicator(modifier = Modifier.size(32.dp))
         }
@@ -186,7 +197,7 @@ fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusDot(up = p.up, probed = p.latencyMs >= 0)
+        StatusDot(up = p.up, probed = p.latencyMs >= 0, active = p.isActive)
         HSpace(10)
         Column(Modifier.weight(1f)) {
             Text(
@@ -194,7 +205,11 @@ fun ProxyRow(p: ProxyStatus, showActive: Boolean) {
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                text = if (p.up) stringResource(R.string.proxy_up) else stringResource(R.string.proxy_down),
+                text = when {
+                    p.up -> stringResource(R.string.proxy_up)
+                    p.isActive -> stringResource(R.string.proxy_unverified)
+                    else -> stringResource(R.string.proxy_down)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

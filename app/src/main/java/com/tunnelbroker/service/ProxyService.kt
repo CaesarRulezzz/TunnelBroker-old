@@ -107,8 +107,8 @@ class ProxyService : LifecycleService() {
         val text = when {
             !st.running -> getString(R.string.notif_off)
             st.activeLabel != null -> getString(R.string.notif_active, st.activeLabel, st.port)
-            st.proxies.isEmpty() -> getString(R.string.notif_no_proxies)
-            else -> getString(R.string.notif_no_available)
+            st.fallbackLabel != null -> getString(R.string.notif_unverified, st.fallbackLabel, st.port)
+            else -> getString(R.string.notif_no_proxies)
         }
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -125,7 +125,7 @@ class ProxyService : LifecycleService() {
 
     /** Не чаще раза в 5 с и только при смене текста — уведомление не должно дёргаться. */
     private fun notifyIfChanged(st: EngineState) {
-        val key = "${st.activeLabel}:${st.port}"
+        val key = "${st.activeLabel}:${st.fallbackLabel}:${st.port}"
         val now = System.currentTimeMillis()
         if (key == lastText && now - lastNotifyMs < THROTTLE_MS) return
         lastText = key

@@ -16,8 +16,9 @@ data class ProxyHealth(
     companion object {
         const val BACKOFF_START_MS = 2_000L
 
-        /** Combo: дешёвая проба каждые 3 с, глубокая — раз в 60 с. */
-        const val DEEP_PERIOD_MS = 60_000L
+        /** Combo: каждая N-я проба — глубокая. Считаем в пробах, а не в секундах: интервал
+         *  зависит от состояния экрана, и глубокая не должна сваливаться на каждую пробу. */
+        const val DEEP_EVERY = 5
     }
 }
 
@@ -48,9 +49,9 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
 
     /** Пора ли этому прокси делать глубокую пробу вместо дешёвой. */
     @Synchronized
-    fun needsDeepProbe(id: String, nowMs: Long): Boolean {
+    fun needsDeepProbe(id: String, nowMs: Long, upIntervalMs: Long): Boolean {
         val last = health(id).lastDeepMs
-        return last < 0 || nowMs - last >= ProxyHealth.DEEP_PERIOD_MS
+        return last < 0 || nowMs - last >= ProxyHealth.DEEP_EVERY * upIntervalMs
     }
 
     /** Какой прокси опрашивать сейчас; null — ждать [nextWakeMs]. */
@@ -68,8 +69,18 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
         for (id in ids) states.getOrPut(id) { ProxyHealth(nextProbeAtMs = 0) }
     }
 
+    /** Сделать все пробы срочными: экран включился — проверяем сразу, а не через 5 минут. */
     @Synchronized
-    fun onProbeResult(id: String, nowMs: Long, ok: Boolean, deep: Boolean = false) {
+    fun rescheduleAll(nowMs: Long) {
+        for ((id, s) in states) states[id] = s.copy(nextProbeAtMs = nowMs)
+    }
+
+    /**
+     * [upIntervalMs] — как часто опрашивать живого прокси (1 мин с включённым экраном,
+     * 5 мин с выключенным). Лежащий опрашивается с бэкоффом, но не чаще этого интервала.
+     */
+    @Synchronized
+    fun onProbeResult(id: String, nowMs: Long, ok: Boolean, upIntervalMs: Long, deep: Boolean = false) {
         val s = states.getOrPut(id) { ProxyHealth(nextProbeAtMs = 0) }
         var up = s.up
         var failStreak = s.failStreak
@@ -97,7 +108,7 @@ class HealthStateMachine(private val cfg: FailoverCfg) {
             }
         }
 
-        val interval = if (up) cfg.probeMode.upIntervalMs else (backoffMs * 2).coerceAtMost(cfg.probeIntervalDownMaxMs)
+        val interval = if (up) upIntervalMs else (backoffMs * 2).coerceAtMost(upIntervalMs)
         if (!up) backoffMs = interval
 
         states[id] = ProxyHealth(

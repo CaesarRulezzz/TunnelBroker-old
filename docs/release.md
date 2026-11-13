@@ -1,12 +1,12 @@
 # Выпуск релиза
 
-Версия 1.0.0, `versionCode = 1`. Каждый следующий релиз — `versionCode + 1`.
+Версия 1.0.1, `versionCode = 2` (1.0.0 с `versionCode = 1` — на ревью). Каждый следующий релиз — `versionCode + 1`.
 
 ## Ключ подписи
 
 | | |
 |---|---|
-| Файл ключа | `/home/drako/keys/tunnelbroker-release.jks` (вне репозитория) |
+| Файл ключа | `keys/tunnelbroker-release.jks` в корне проекта (исключён `.gitignore`, в git не едет) |
 | Alias | `tunnelbroker` |
 | Пароли и путь | `keystore.properties` в корне проекта (в `.gitignore`) |
 | Отпечаток SHA-256 | `05:B3:03:2D:D9:C9:6D:EB:8B:E2:22:E6:BF:43:CC:5A:62:25:34:E9:EA:E0:6A:5C:AA:CA:45:03:DD:7A:80:CB` |

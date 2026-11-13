@@ -22,13 +22,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Точка состояния: зелёная — прокси отвечает, красная — нет, серая — ещё не проверяли. */
+/** Жёлтый: туннель работает, но проба это не подтвердила (медленный Tor и т.п.). */
+val StatusWarn = Color(0xFFF9A825)
+
+/** Точка состояния: зелёная — прокси отвечает, жёлтая — трафик идёт, но не проверен,
+ *  красная — проверен и не отвечает, серая — ещё не проверяли. */
 @Composable
-fun StatusDot(up: Boolean, probed: Boolean, modifier: Modifier = Modifier) {
+fun StatusDot(up: Boolean, probed: Boolean, active: Boolean = false, modifier: Modifier = Modifier) {
     val color = when {
-        !probed -> MaterialTheme.colorScheme.outline
         up -> Color(0xFF2E7D32)
-        else -> MaterialTheme.colorScheme.error
+        active -> StatusWarn
+        probed -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.outline
     }
     Box(
         modifier

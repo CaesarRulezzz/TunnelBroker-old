@@ -8,12 +8,13 @@
 
     <string name="state_on">Подключено</string>
     <string name="state_off">Выключено</string>
-    <string name="state_no_proxy">Нет доступных прокси</string>
+    <string name="state_unverified">Подключено, не проверено</string>
     <string name="state_no_proxies">Добавьте хотя бы один прокси</string>
     <string name="action_start">Включить</string>
     <string name="action_stop">Выключить</string>
     <string name="active_proxy">Активный: %1$s · %2$d мс</string>
     <string name="latency_ms">%1$d мс</string>
+    <string name="active_unverified">Активный: %1$s · не проверен</string>
     <string name="active_none">Активный: —</string>
     <string name="listen_port">Локальный порт: %1$d</string>
     <string name="connections">Соединений: %1$d</string>
@@ -28,12 +29,13 @@
     <string name="check_now">Проверить прокси</string>
 
     <string name="probe_title">Проверка прокси</string>
+    <string name="probe_schedule">Живой прокси проверяется раз в минуту, при выключенном экране — раз в 5 минут.</string>
     <string name="probe_http">HTTP</string>
     <string name="probe_http_desc">244 Б на пробу, задержка без накладных. Самый дешёвый, но не заметит подмену ответа captive portal.</string>
     <string name="probe_tls">TLS</string>
     <string name="probe_tls_desc">6,4 КБ на пробу, +60 мс. Проверяет сертификат: ловит подмену и перехват.</string>
     <string name="probe_combo">Комбинированная</string>
-    <string name="probe_combo_desc">HTTP каждые 3 с, TLS раз в минуту. ~1,3 МБ/ч на два прокси. Быстрый отказ при честной проверке.</string>
+    <string name="probe_combo_desc">HTTP на каждой проверке, TLS — каждая пятая. Дешёвый отказ при честной проверке.</string>
 
     <string name="proxies_title">Прокси</string>
     <string name="proxies_empty">Пока пусто. Добавьте upstream SOCKS5-прокси.</string>
@@ -53,6 +55,7 @@
     <string name="proxy_latency_unknown">—</string>
     <string name="proxy_up">доступен</string>
     <string name="proxy_down">недоступен</string>
+    <string name="proxy_unverified">не проверен</string>
 
     <string name="rules_title">Правила</string>
     <string name="rules_empty">Правил нет. Весь трафик идёт через активный прокси.</string>
@@ -87,7 +90,7 @@
     <string name="notif_channel_desc">Активный прокси и управление туннелем</string>
     <string name="notif_active">Активный: %1$s · порт %2$d</string>
     <string name="notif_no_proxies">Прокси не настроены</string>
-    <string name="notif_no_available">Нет доступных прокси</string>
+    <string name="notif_unverified">Активный: %1$s · порт %2$d · не проверен</string>
     <string name="notif_off">Туннель выключен</string>
     <string name="action_open">Открыть</string>
     <string name="cd_toggle">Включить или выключить туннель</string>

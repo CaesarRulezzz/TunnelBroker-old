@@ -8,12 +8,13 @@
 
     <string name="state_on">Connected</string>
     <string name="state_off">Off</string>
-    <string name="state_no_proxy">No proxy available</string>
+    <string name="state_unverified">Connected, not verified</string>
     <string name="state_no_proxies">Add at least one proxy</string>
     <string name="action_start">Turn on</string>
     <string name="action_stop">Turn off</string>
     <string name="active_proxy">Active: %1$s · %2$d ms</string>
     <string name="latency_ms">%1$d ms</string>
+    <string name="active_unverified">Active: %1$s · not verified</string>
     <string name="active_none">Active: —</string>
     <string name="listen_port">Local port: %1$d</string>
     <string name="connections">Connections: %1$d</string>
@@ -28,12 +29,13 @@
     <string name="check_now">Check proxies</string>
 
     <string name="probe_title">Proxy check</string>
+    <string name="probe_schedule">A healthy proxy is checked once a minute, once every 5 minutes while the screen is off.</string>
     <string name="probe_http">HTTP</string>
     <string name="probe_http_desc">244 B per probe, no added delay. Cheapest, but will not notice a captive portal swapping the reply.</string>
     <string name="probe_tls">TLS</string>
     <string name="probe_tls_desc">6.4 KB per probe, +60 ms. Validates the certificate: catches spoofing and interception.</string>
     <string name="probe_combo">Combined</string>
-    <string name="probe_combo_desc">HTTP every 3 s, TLS once a minute. ~1.3 MB/h for two proxies. Fast failover with a real check.</string>
+    <string name="probe_combo_desc">HTTP on every check, TLS every fifth. Cheap to run, still an honest check.</string>
 
     <string name="proxies_title">Proxies</string>
     <string name="proxies_empty">Empty. Add an upstream SOCKS5 proxy.</string>
@@ -53,6 +55,7 @@
     <string name="proxy_latency_unknown">—</string>
     <string name="proxy_up">up</string>
     <string name="proxy_down">down</string>
+    <string name="proxy_unverified">not verified</string>
 
     <string name="rules_title">Rules</string>
     <string name="rules_empty">No rules. All traffic goes through the active proxy.</string>
@@ -87,7 +90,7 @@
     <string name="notif_channel_desc">Active proxy and tunnel controls</string>
     <string name="notif_active">Active: %1$s · port %2$d</string>
     <string name="notif_no_proxies">No proxies configured</string>
-    <string name="notif_no_available">No proxy available</string>
+    <string name="notif_unverified">Active: %1$s · port %2$d · not verified</string>
     <string name="notif_off">Tunnel is off</string>
     <string name="action_open">Open</string>
     <string name="cd_toggle">Turn the tunnel on or off</string>

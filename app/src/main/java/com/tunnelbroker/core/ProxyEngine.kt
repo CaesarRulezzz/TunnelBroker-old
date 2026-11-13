@@ -3,6 +3,7 @@ package com.tunnelbroker.core
 import android.util.Log
 import com.tunnelbroker.data.Config
 import com.tunnelbroker.data.ConfigStore
+import com.tunnelbroker.data.FailoverCfg
 import com.tunnelbroker.data.ProbeMode
 import com.tunnelbroker.data.ProxyCfg
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,21 +24,33 @@ data class ProxyStatus(
 data class EngineState(
     val running: Boolean = false,
     val port: Int = 1080,
+    /** Прокси, живость которого подтверждена пробой. null — подтверждённых нет. */
     val activeId: String? = null,
     val activeLabel: String? = null,
+    /** Прокси, через который реально идёт трафик, пока подтверждённых нет. */
+    val fallbackId: String? = null,
+    val fallbackLabel: String? = null,
     val proxies: List<ProxyStatus> = emptyList(),
     val connections: Int = 0,
     val portBusy: Boolean = false,
     val config: Config = Config(),
 ) {
-    val anyUp: Boolean get() = proxies.any { it.up }
+    /**
+     * Туннель поднят и куда-то ходит, но ни одна проба это не подтвердила.
+     * Так выглядит медленный прокси (Tor): проверка не проходит, а соединения живут.
+     */
+    val unverified: Boolean get() = running && activeId == null && fallbackId != null
 }
 
 /**
  * Склейка: сервер + планировщик проб + состояние для UI. Живёт в Application,
  * запускается/останавливается сервисом. Все точки входа идемпотентны.
  */
-class ProxyEngine(private val store: ConfigStore) {
+class ProxyEngine(
+    private val store: ConfigStore,
+    /** Горит ли экран. От этого зависит интервал проб: 1 мин против 5. */
+    private val screenOn: () -> Boolean,
+) {
 
     private val machine = HealthStateMachine(store.config.failover)
     private val router = Router(store.config, isKnownDown = machine::isKnownDown)
@@ -47,6 +60,7 @@ class ProxyEngine(private val store: ConfigStore) {
     private val server = Server(router) { publish() }
     private var scheduler: ScheduledExecutorService? = null
     private var lastConfig: Config = store.config
+    private var lastScreenOn: Boolean? = null
 
     val isRunning: Boolean get() = server.isRunning
 
@@ -105,12 +119,18 @@ class ProxyEngine(private val store: ConfigStore) {
 
     /** Одна проба: выбор глубины, замер задержки, запись результата. */
     private fun probeOne(p: ProxyCfg, cfg: Config) {
-        val kind = kindFor(cfg.failover.probeMode, p.id, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val interval = probeIntervalMs(cfg.failover)
+        val kind = kindFor(cfg.failover.probeMode, p.id, now, interval)
         val started = System.currentTimeMillis()
         val ok = Prober.probe(p, cfg.failover.probeTimeoutMs, kind)
         lastLatency[p.id] = System.currentTimeMillis() - started
-        machine.onProbeResult(p.id, System.currentTimeMillis(), ok, deep = kind == Prober.Kind.Tls)
+        machine.onProbeResult(p.id, System.currentTimeMillis(), ok, interval, deep = kind == Prober.Kind.Tls)
     }
+
+    /** Живой прокси не дёргаем чаще минуты: каждая проба идёт через прокси и стоит трафика. */
+    private fun probeIntervalMs(cfg: FailoverCfg): Long =
+        if (screenOn()) cfg.probeIntervalOnMs else cfg.probeIntervalOffMs
 
     private fun startScheduler() {
         val sched = Executors.newSingleThreadScheduledExecutor { r ->
@@ -131,6 +151,11 @@ class ProxyEngine(private val store: ConfigStore) {
         val cfg = lastConfig
         if (cfg.proxies.isEmpty()) return
         val now = System.currentTimeMillis()
+        // Разблокировали телефон — не ждём отведённые пять минут: телефон мог простоять
+        // в Doze без сети, и прокси успели записаться лежащими.
+        val awake = screenOn()
+        if (lastScreenOn == false && awake) machine.rescheduleAll(now)
+        lastScreenOn = awake
         val id = machine.due(now)
         var probed = false
         if (id != null) {
@@ -149,10 +174,10 @@ class ProxyEngine(private val store: ConfigStore) {
     }
 
     /** Combo чередует дешёвую пробу с глубокой, остальные режимы всегда одинаковы. */
-    private fun kindFor(mode: ProbeMode, id: String, nowMs: Long): Prober.Kind = when (mode) {
+    private fun kindFor(mode: ProbeMode, id: String, nowMs: Long, intervalMs: Long): Prober.Kind = when (mode) {
         ProbeMode.Http -> Prober.Kind.Http
         ProbeMode.Tls -> Prober.Kind.Tls
-        ProbeMode.Combo -> if (machine.needsDeepProbe(id, nowMs)) Prober.Kind.Tls else Prober.Kind.Http
+        ProbeMode.Combo -> if (machine.needsDeepProbe(id, nowMs, intervalMs)) Prober.Kind.Tls else Prober.Kind.Http
     }
 
     private val lastLatency = HashMap<String, Long>()
@@ -167,21 +192,26 @@ class ProxyEngine(private val store: ConfigStore) {
     private fun publish() {
         val cfg = lastConfig
         val active = if (server.isRunning) machine.active() else null
+        // Подтверждённых нет, а Router всё равно отправляет трафик в основной прокси:
+        // показываем, куда именно, иначе UI врёт «нет доступных прокси» при живом туннеле.
+        val fallback = if (server.isRunning && active == null) router.pick(null) else null
+        val inUse = active ?: fallback?.id
         val statuses = cfg.proxies.map { p ->
             ProxyStatus(
                 id = p.id,
                 label = p.label,
                 up = machine.isUp(p.id),
                 latencyMs = lastLatency[p.id] ?: -1,
-                isActive = p.id == active,
+                isActive = p.id == inUse,
             )
         }
-        val activeProxy = cfg.proxies.firstOrNull { it.id == active }
         _state.value = _state.value.copy(
             running = server.isRunning,
             port = cfg.listenPort,
             activeId = active,
-            activeLabel = activeProxy?.label,
+            activeLabel = cfg.proxies.firstOrNull { it.id == active }?.label,
+            fallbackId = fallback?.id,
+            fallbackLabel = fallback?.label,
             proxies = statuses,
             connections = server.connectionCount,
             config = cfg,
