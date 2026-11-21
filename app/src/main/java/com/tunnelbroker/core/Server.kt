@@ -130,17 +130,22 @@ class Server(
                 Socks5.writeReply(cout, Socks5.REP_SUCCESS)
                 val peek = peek(cin, client)
                 clientIn = HeadInputStream(peek.head, cin)
-                peek.host?.let { name ->
+                val name = peek.host
+                if (name != null) {
                     val byName = router.pick(name)
                     if (byName != route) {
                         Log.d(TAG, "$host:${target.port} -> '$name': другой маршрут")
                         route = byName
                     }
                 }
-                val up = open(route, target).first
+                // Прокси сам резолвит имя: в SOCKS5-запросе уходит домен, а не адрес.
+                // Это важно, когда DNS клиента отдаёт подставные адреса (fake-IP AdGuard) —
+                // такой адрес снаружи не существует, а имя прокси резолвит у себя.
+                val via = if (name != null && route is Route.Via) target.copy(host = name, isIp = false) else target
+                val (up, rep) = open(route, via)
                 if (up == null) {
                     // Ответ уже отправлен: остаётся только закрыть, отказ прилетит клиенту как обрыв.
-                    Log.d(TAG, "$host:${target.port} -> $route failed after sniff")
+                    Log.d(TAG, "$host:${target.port} -> $route failed after sniff rep=$rep")
                     return
                 }
                 upstream = up
