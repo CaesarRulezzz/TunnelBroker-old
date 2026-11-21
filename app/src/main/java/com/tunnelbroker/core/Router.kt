@@ -52,6 +52,18 @@ class Router(
         return last?.let { Route.Via(it) } ?: Route.None
     }
 
+    /**
+     * Стоит ли вычитывать домен из первых байт потока: клиент прислал IP, ни одно правило
+     * по нему не сработало, но правила по доменам есть — иначе они никогда не совпадут.
+     * Явное IP-правило всегда сильнее угаданного домена, поэтому в этом случае не разбираем.
+     */
+    fun wantsSniff(target: Target): Boolean {
+        val cfg = config
+        if (!target.isIp) return false
+        if (Rules.match(target.host, cfg.rules) != null) return false
+        return cfg.rules.any { it.enabled && !Rules.isIpPattern(it.host) }
+    }
+
     /** Порядок приоритета для failover: primary, secondary, затем остальные (стабильно по списку). */
     fun failoverOrder(): List<String> {
         val cfg = config

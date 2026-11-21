@@ -33,6 +33,12 @@ object Rules {
         return null
     }
 
+    /** Шаблон задаёт адрес или подсеть, а не домен. */
+    fun isIpPattern(pattern: String): Boolean {
+        val p = pattern.trim()
+        return p.contains('/') || parseIp(p) != null
+    }
+
     /** Проверка ввода для экрана Rules: домен, `.домен`, `*.домен`, IP или CIDR. */
     fun isValidPattern(pattern: String): Boolean {
         val p = pattern.trim().trimEnd('.').lowercase()

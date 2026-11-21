@@ -2,12 +2,15 @@ package com.tunnelbroker
 
 import com.tunnelbroker.core.Route
 import com.tunnelbroker.core.Router
+import com.tunnelbroker.core.Target
 import com.tunnelbroker.data.Config
 import com.tunnelbroker.data.FailoverCfg
 import com.tunnelbroker.data.ProxyCfg
 import com.tunnelbroker.data.RuleCfg
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RouterTest {
@@ -85,6 +88,34 @@ class RouterTest {
         val r = Router(Config(rules = listOf(RuleCfg("192.168.1.1", RuleCfg.DIRECT))))
         assertEquals(Route.Direct, r.pick("192.168.1.1"))
         assertEquals(Route.None, r.pick("example.com"))
+    }
+
+    @Test
+    fun sniffIsNeededWhenClientSendsIpAndDomainRuleExists() {
+        val r = Router(cfg(RuleCfg("*.ru", RuleCfg.DIRECT)), activeFailoverId = "a")
+        assertTrue(r.wantsSniff(Target("5.255.255.242", 443, isIp = true)))
+        // Домен клиент прислал сам — разбирать нечего.
+        assertFalse(r.wantsSniff(Target("ya.ru", 443, isIp = false)))
+    }
+
+    @Test
+    fun sniffSkippedWhenIpRuleAlreadyMatched() {
+        val r = Router(cfg(RuleCfg("10.0.0.0/8", "c"), RuleCfg("*.ru", RuleCfg.DIRECT)), activeFailoverId = "a")
+        assertFalse(r.wantsSniff(Target("10.1.2.3", 443, isIp = true)))
+    }
+
+    @Test
+    fun sniffSkippedWhenNoDomainRules() {
+        val r = Router(cfg(RuleCfg("10.0.0.0/8", "c")), activeFailoverId = "a")
+        assertFalse(r.wantsSniff(Target("5.255.255.242", 443, isIp = true)))
+    }
+
+    @Test
+    fun sniffedNamePicksDirectRule() {
+        val r = Router(cfg(RuleCfg("*.ru", RuleCfg.DIRECT)), activeFailoverId = "a")
+        val target = Target("5.255.255.242", 443, isIp = true)
+        assertEquals("a", r.pick(target.host).viaId())
+        assertEquals(Route.Direct, r.pick("yandex.ru"))
     }
 
     @Test
