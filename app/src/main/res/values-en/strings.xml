@@ -68,8 +68,10 @@
     <string name="rules_empty">No rules. All traffic goes through the active proxy.</string>
     <string name="rule_add">Add rule</string>
     <string name="rule_edit">Edit rule</string>
-    <string name="rule_domain">Domain</string>
-    <string name="rule_domain_hint">example.com or *.example.com</string>
+    <string name="rule_domain">Domain or IP</string>
+    <string name="rule_domain_hint">example.com, *.example.com, 10.0.0.0/8</string>
+    <string name="rule_direct">Direct (no proxy)</string>
+    <string name="rule_direct_short">direct</string>
     <string name="rule_proxy">Via proxy</string>
     <string name="rule_missing_proxy">proxy removed</string>
     <string name="rule_delete">Delete</string>
@@ -88,7 +90,7 @@
     <string name="err_empty_label">Enter a name</string>
     <string name="err_port_range">Port must be 1–65535</string>
     <string name="err_listen_port_range">Port must be 1024–65535</string>
-    <string name="err_empty_domain">Enter a domain</string>
+    <string name="err_empty_domain">Enter a domain, IP, or subnet</string>
     <string name="err_duplicate_domain">This rule already exists</string>
     <string name="err_no_proxy">Add a proxy first</string>
     <string name="err_duplicate_proxy">Proxy %1$s:%2$d already exists</string>

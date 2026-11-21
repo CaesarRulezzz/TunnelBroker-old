@@ -2,13 +2,25 @@ package com.tunnelbroker.core
 
 import com.tunnelbroker.data.Config
 import com.tunnelbroker.data.ProxyCfg
+import com.tunnelbroker.data.RuleCfg
+
+/** Куда отправить соединение: в прокси, напрямую или никуда. */
+sealed interface Route {
+    data class Via(val proxy: ProxyCfg) : Route
+
+    /** Правило «напрямую»: прокси не нужен, резерва нет — отказ честнее подмены выхода. */
+    data object Direct : Route
+
+    data object None : Route
+}
 
 /**
- * Правило домена → прокси, иначе активный прокси failover-группы.
+ * Правило хоста (домен или IP/подсеть) → прокси, иначе активный прокси failover-группы.
  *
  * [isKnownDown] — прокси, про который проба уже сказала «лежит». Правило на такого
  * не применяется: домен уходит в failover-группу (резерв прописан в требованиях).
  * Про ещё не опрошенный прокси isKnownDown = false — пробуем его, а не отбрасываем.
+ * Правило «напрямую» проверки не требует: оно срабатывает всегда.
  */
 class Router(
     @Volatile private var config: Config,
@@ -23,19 +35,21 @@ class Router(
         activeFailoverId = id
     }
 
-    fun pick(host: String?): ProxyCfg? {
+    fun pick(host: String?): Route {
         val cfg = config
         val byId = cfg.proxies.associateBy { it.id }
         val ruleId = host?.let { Rules.match(it, cfg.rules) }
-        if (ruleId != null && !isKnownDown(ruleId)) byId[ruleId]?.let { return it }
-        activeFailoverId?.let { byId[it] }?.let { return it }
+        if (ruleId == RuleCfg.DIRECT) return Route.Direct
+        if (ruleId != null && !isKnownDown(ruleId)) byId[ruleId]?.let { return Route.Via(it) }
+        activeFailoverId?.let { byId[it] }?.let { return Route.Via(it) }
         // Подтверждённого нет: берём первый по приоритету, про который проба ещё не сказала
         // «лежит». Иначе закрытый основной прокси забирал бы весь трафик, хотя резерв жив.
-        failoverOrder().firstOrNull { !isKnownDown(it) }?.let { byId[it] }?.let { return it }
+        failoverOrder().firstOrNull { !isKnownDown(it) }?.let { byId[it] }?.let { return Route.Via(it) }
         // Все известны как лежащие — отдаём хоть что-то: отказ клиенту хуже попытки.
-        return byId[cfg.failover.primaryId]
+        val last = byId[cfg.failover.primaryId]
             ?: byId[cfg.failover.secondaryId]
             ?: cfg.proxies.firstOrNull()
+        return last?.let { Route.Via(it) } ?: Route.None
     }
 
     /** Порядок приоритета для failover: primary, secondary, затем остальные (стабильно по списку). */

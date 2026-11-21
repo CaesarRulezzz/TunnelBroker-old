@@ -37,6 +37,17 @@ class ConfigTest {
     }
 
     @Test
+    fun `правило напрямую переживает экспорт и импорт`() {
+        val cfg = Config(
+            proxies = listOf(ProxyCfg("p1", "A", "h.example", 1080)),
+            rules = listOf(RuleCfg("10.0.2.2", RuleCfg.DIRECT), RuleCfg("*.example.com", "p1")),
+        )
+        val back = configFromImport(cfg.toJson())
+        assertEquals(cfg, back)
+        assertEquals(RuleCfg.DIRECT, back?.rules?.first()?.proxyId)
+    }
+
+    @Test
     fun `импорт принимает свой же экспорт`() {
         val back = configFromImport(full.toJson())
         assertNotNull(back)

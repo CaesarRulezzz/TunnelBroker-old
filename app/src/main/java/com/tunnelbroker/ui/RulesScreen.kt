@@ -57,7 +57,10 @@ fun RulesScreen(
                 val proxy = config.proxies.firstOrNull { it.id == rule.proxyId }
                 ListItem(
                     supportingContent = {
-                        Text(proxy?.label ?: stringResource(R.string.rule_missing_proxy))
+                        Text(
+                            if (rule.proxyId == RuleCfg.DIRECT) stringResource(R.string.rule_direct_short)
+                            else proxy?.label ?: stringResource(R.string.rule_missing_proxy)
+                        )
                     },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,13 +92,13 @@ fun RulesScreen(
             }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            TextButton(onClick = { adding = true }, enabled = config.proxies.isNotEmpty()) {
+            TextButton(onClick = { adding = true }) {
                 Text(stringResource(R.string.rule_add))
             }
         }
     }
 
-    val target = if (adding) RuleCfg("", config.proxies.firstOrNull()?.id ?: "") else editing
+    val target = if (adding) RuleCfg("", config.proxies.firstOrNull()?.id ?: RuleCfg.DIRECT) else editing
     if (target != null) {
         RuleDialog(
             initial = target,
@@ -180,7 +183,8 @@ private fun RuleDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                for (p in config.proxies) {
+                for ((id, label) in listOf(RuleCfg.DIRECT to stringResource(R.string.rule_direct)) +
+                    config.proxies.map { it.id to it.label.ifEmpty { it.id } }) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -188,10 +192,10 @@ private fun RuleDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         androidx.compose.material3.RadioButton(
-                            selected = proxyId == p.id,
-                            onClick = { proxyId = p.id; error = null },
+                            selected = proxyId == id,
+                            onClick = { proxyId = id; error = null },
                         )
-                        Text(p.label.ifEmpty { p.id })
+                        Text(label)
                     }
                 }
                 error?.let {
@@ -207,7 +211,7 @@ private fun RuleDialog(
                     h.isEmpty() -> emptyHost
                     proxyId.isEmpty() -> noProxy
                     isNew && config.rules.any { it.host == h } -> dupHost
-                    isNew && !isValidPattern(h) -> emptyHost
+                    isNew && !Rules.isValidPattern(h) -> emptyHost
                     else -> null
                 }
                 if (err != null) error = err else onSave(RuleCfg(h, proxyId))
@@ -217,12 +221,4 @@ private fun RuleDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
-}
-
-/** Домен, `.домен` или `*.домен`; подчёркивания и мусор вроде «...» не пропускаем. */
-private fun isValidPattern(h: String): Boolean {
-    val core = h.removePrefix("*.").removePrefix(".")
-    if (core.isEmpty() || core.length > 253) return false
-    if (core.startsWith(".") || core.endsWith(".") || core.contains("..")) return false
-    return core.all { it.isLetterOrDigit() || it == '-' || it == '.' }
 }

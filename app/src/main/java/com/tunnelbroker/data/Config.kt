@@ -43,7 +43,15 @@ data class FailoverCfg(
     val returnCooldownMs: Long = 10_000,
 )
 
-data class RuleCfg(val host: String, val proxyId: String, val enabled: Boolean = true)
+data class RuleCfg(val host: String, val proxyId: String, val enabled: Boolean = true) {
+    companion object {
+        /**
+         * Зарезервированный proxyId: выпустить цель напрямую, мимо прокси.
+         * Отдельного поля нет намеренно — правило с одним полем выбора проще и в UI, и в JSON.
+         */
+        const val DIRECT = "direct"
+    }
+}
 
 data class Config(
     val listenPort: Int = 1080,

@@ -3,10 +3,13 @@ package com.tunnelbroker.core
 import android.util.Log
 import com.tunnelbroker.data.ProxyCfg
 import java.io.IOException
+import java.io.OutputStream
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.UnknownHostException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -88,7 +91,6 @@ class Server(
 
     private fun handle(client: Socket) {
         var host: String? = null
-        var proxy: ProxyCfg? = null
         try {
             client.soTimeout = HANDSHAKE_TIMEOUT_MS
             client.tcpNoDelay = true
@@ -116,36 +118,20 @@ class Server(
 
             val target = Socks5.readRequest(cin)
             host = target.host
-            proxy = router.pick(if (target.isIp) null else target.host)
+            val route = router.pick(target.host)
             onConnection()
 
-            if (proxy == null) {
-                Socks5.writeReply(cout, Socks5.REP_GENERAL_FAILURE)
-                Log.d(TAG, "$host:${target.port} -> no proxy available")
-                return
-            }
+            val upstream = when (route) {
+                is Route.Via -> connectVia(route.proxy, target, cout)
+                Route.Direct -> connectDirect(target, cout)
+                Route.None -> {
+                    Socks5.writeReply(cout, Socks5.REP_GENERAL_FAILURE)
+                    Log.d(TAG, "$host:${target.port} -> no proxy available")
+                    null
+                }
+            } ?: return
 
-            val upstream = Socket()
-            try {
-                upstream.tcpNoDelay = true
-                upstream.connect(InetSocketAddress(proxy.host, proxy.port), HANDSHAKE_TIMEOUT_MS)
-                upstream.soTimeout = HANDSHAKE_TIMEOUT_MS
-                Socks5.connectUpstream(
-                    upstream.getInputStream(), upstream.getOutputStream(), target, proxy.user, proxy.pass,
-                )
-            } catch (e: Socks5Exception) {
-                upstream.close()
-                Socks5.writeReply(cout, e.rep)
-                Log.d(TAG, "$host:${target.port} -> ${proxy.label} refused rep=${e.rep}")
-                return
-            } catch (e: IOException) {
-                upstream.close()
-                Socks5.writeReply(cout, Socks5.REP_NETWORK_UNREACHABLE)
-                Log.d(TAG, "$host:${target.port} -> ${proxy.label} unreachable: ${e.message}")
-                return
-            }
-
-            proxy.let { onUpstreamOk(it.id) }
+            (route as? Route.Via)?.let { onUpstreamOk(it.proxy.id) }
             upstream.soTimeout = 0
             client.soTimeout = 0
             Socks5.writeReply(cout, Socks5.REP_SUCCESS)
@@ -158,6 +144,53 @@ class Server(
         } finally {
             inFlight.decrementAndGet()
             runCatching { client.close() }
+        }
+    }
+
+    /** Подключение через upstream-прокси. null — клиенту уже отправлен отказ. */
+    private fun connectVia(proxy: ProxyCfg, target: Target, cout: OutputStream): Socket? {
+        val upstream = Socket()
+        try {
+            upstream.tcpNoDelay = true
+            upstream.connect(InetSocketAddress(proxy.host, proxy.port), HANDSHAKE_TIMEOUT_MS)
+            upstream.soTimeout = HANDSHAKE_TIMEOUT_MS
+            Socks5.connectUpstream(
+                upstream.getInputStream(), upstream.getOutputStream(), target, proxy.user, proxy.pass,
+            )
+            return upstream
+        } catch (e: Socks5Exception) {
+            upstream.close()
+            Socks5.writeReply(cout, e.rep)
+            Log.d(TAG, "${target.host}:${target.port} -> ${proxy.label} refused rep=${e.rep}")
+            return null
+        } catch (e: IOException) {
+            upstream.close()
+            Socks5.writeReply(cout, Socks5.REP_NETWORK_UNREACHABLE)
+            Log.d(TAG, "${target.host}:${target.port} -> ${proxy.label} unreachable: ${e.message}")
+            return null
+        }
+    }
+
+    /**
+     * Прямой выход: имя резолвит телефон, соединение идёт мимо прокси.
+     * Резерва нет намеренно — правило «напрямую» обещает именно отсутствие прокси.
+     */
+    private fun connectDirect(target: Target, cout: OutputStream): Socket? {
+        val upstream = Socket()
+        return try {
+            upstream.tcpNoDelay = true
+            upstream.connect(InetSocketAddress(target.host, target.port), HANDSHAKE_TIMEOUT_MS)
+            upstream
+        } catch (e: IOException) {
+            upstream.close()
+            val rep = when (e) {
+                is UnknownHostException -> Socks5.REP_HOST_UNREACHABLE
+                is ConnectException -> Socks5.REP_CONNECTION_REFUSED
+                else -> Socks5.REP_NETWORK_UNREACHABLE
+            }
+            Socks5.writeReply(cout, rep)
+            Log.d(TAG, "${target.host}:${target.port} -> direct failed: ${e.message}")
+            null
         }
     }
 

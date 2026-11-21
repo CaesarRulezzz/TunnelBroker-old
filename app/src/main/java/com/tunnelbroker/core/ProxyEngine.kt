@@ -250,7 +250,9 @@ class ProxyEngine(
         val active = if (server.isRunning) machine.active() else null
         // Подтверждённых нет, а Router всё равно отправляет трафик в основной прокси:
         // показываем, куда именно, иначе UI врёт «нет доступных прокси» при живом туннеле.
-        val fallback = if (server.isRunning && active == null) router.pick(null) else null
+        val fallback = if (server.isRunning && active == null) {
+            (router.pick(null) as? Route.Via)?.proxy
+        } else null
         val now = System.currentTimeMillis()
         val fallbackAlive = fallback?.let { p ->
             now - (lastTrafficOk[p.id] ?: 0) <= TRAFFIC_TRUST_MS

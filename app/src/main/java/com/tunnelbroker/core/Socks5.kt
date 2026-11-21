@@ -27,6 +27,7 @@ object Socks5 {
     const val REP_GENERAL_FAILURE = 0x01
     const val REP_NOT_ALLOWED = 0x02
     const val REP_NETWORK_UNREACHABLE = 0x03
+    const val REP_HOST_UNREACHABLE = 0x04
     const val REP_CONNECTION_REFUSED = 0x05
     const val REP_COMMAND_NOT_SUPPORTED = 0x07
     const val REP_ATYP_NOT_SUPPORTED = 0x08
