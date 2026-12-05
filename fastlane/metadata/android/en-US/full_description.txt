@@ -1,25 +1,38 @@
-TunnelBroker turns your phone into a local SOCKS5 proxy. Any app that speaks SOCKS5 — a browser, AdGuard, Telegram — connects to 127.0.0.1:1080, and the traffic leaves through your own upstream proxies. When the primary dies, traffic quietly moves to the secondary, and back again once the primary recovers.
+If you run your own proxy server — at home, on a VPS, or at work — you know the pain. The server drops for a minute and every app on your phone goes dead. Nothing works until you switch everything to a backup by hand.
 
-The app ships no servers of its own. It is a tool for people who already have one or two SOCKS5 proxies: a home server, a VPS, a corporate gateway. You cannot buy a subscription inside it, and that is on purpose.
+TunnelBroker takes care of that. The primary proxy dies, traffic moves to the backup the same second. The primary comes back, the app moves everything over again — but not instantly, only after making sure the connection actually holds.
+
+IMPORTANT: THE APP HAS NO SERVERS OF ITS OWN
+
+This is not a VPN subscription and not "internet in one tap". You need at least one proxy server — your own or one from someone you trust. The app just makes using it comfortable.
+
+A proxy, put simply, is a middleman. Your phone hands traffic to it, and it goes out to the sites. Why you need one is different for everyone: your own server, a work network, privacy.
 
 WHAT IT DOES
 
-• Failover. A primary and a secondary proxy. Traffic moves to the secondary as soon as the primary fails two probes in a row, and returns to the primary only after two successful checks and ten seconds of quiet — so a blinking network does not make it flap.
-• Real liveness checks. The app does not ask "is the port open". It performs a real SOCKS5 handshake and fetches a page through the proxy. A proxy that accepts the connection and then goes silent counts as down.
-• Three check modes. HTTP costs 244 bytes per probe and is the cheapest. TLS also validates the certificate and catches a swapped reply. Combined runs HTTP every 3 seconds and TLS once a minute: fast failure with an honest check. Each mode states its traffic cost right next to it.
-• Per-domain rules. example.com or *.example.com goes through a specific proxy, everything else through the active one. If a rule's proxy dies, that domain falls back to the failover group instead of breaking.
-• A password on the local proxy. If other people use the phone, lock 127.0.0.1 down with a login and password: a client without the password is refused rather than quietly let in.
-• Background operation. A notification with the active proxy and a stop button. Autostart on app launch and after a phone reboot — two separate switches.
+Switches by itself. A primary proxy and a backup. The primary breaks — work continues through the backup. It comes back — the app waits for two successful checks and ten seconds of quiet, so it does not flap back and forth on a network that blinks.
+
+Actually checks the proxy. The app does not ask "is the port open". It really tries to fetch a page through your proxy. A server that accepts the connection and then stays silent counts as broken.
+
+Looks after your battery. A live proxy is checked once a minute, and once every five minutes with the screen off. In your pocket, the app does not burn your charge.
+
+Does not lie about status. Sometimes the check fails while connections keep working — this happens with Tor. The app does not declare the tunnel broken: the status turns yellow — "Connected, not verified".
+
+Sends different sites through different proxies. You can say: this site always goes through this proxy, everything else through the main one. Or the other way round: open this site directly, bypassing the proxy. Handy for a home network and for banks that dislike foreign addresses.
+
+Runs in the background. A notification with the current proxy and a stop button. You can start it automatically when the app opens and after the phone reboots — two separate switches.
+
+Locks the proxy with a password. If other people use the phone, set a login and password: without them, nothing can connect.
 
 WHAT IT DOES NOT DO
 
-• It does not bring up a VPN or take the network away from the system. Only apps you pointed at the proxy see the tunnel.
-• No ads, no analytics, no trackers. It has nowhere to call but your proxies: the only outside address in the code is the gstatic.com check page, and that request goes through your proxy.
-• No logs. Diagnostics go to the system logcat only, nothing is written to disk. Settings live in a single JSON blob in the app's private storage and are never uploaded.
-• No GSSAPI, no routing by IP, geo or port. Rules are domain-only.
+• It does not bring up a VPN and does not take the network away from the system. Only apps you pointed at the proxy see the tunnel.
+• No ads, no analytics, no trackers. The app has nowhere to call but your proxies: the only outside address is a check page, and even that goes through your proxy.
+• No logs. Diagnostics go to the system log only, nothing is written to disk. Settings live in the phone's private storage and are never uploaded.
+• It does not sell a subscription. There is nothing to buy inside, and that is on purpose.
 
 WHO IT IS FOR
 
-People who run their own proxy and want their phone to stop noticing its reboots. People building a chain: AdGuard VPN captures system traffic, TunnelBroker hands it out through your proxy, and rules spread domains across different exits.
+People who have their own proxy and want their phone to stop noticing its reboots. And people building a chain: AdGuard VPN captures the system traffic, TunnelBroker hands it out, and rules spread the sites across different exits.
 
-Proxies are not included. You will need at least one SOCKS5 server, with or without a login.
+You will need at least one SOCKS5 server — with a login and password or without.

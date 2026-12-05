@@ -1,1 +1,1 @@
-TunnelBroker — SOCKS5 failover
+TunnelBroker — прокси с резервом

@@ -1,1 +1,1 @@
-TunnelBroker — SOCKS5 failover
+TunnelBroker — proxy with backup

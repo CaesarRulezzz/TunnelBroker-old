@@ -1,3 +1,5 @@
-The domain is taken from TLS SNI or the HTTP Host header when the client sends only an IP address.
+Per-site rules now work when an app sends only an address, without the site name.
 
-This fixes per-domain rules behind AdGuard in fake-IP mode: previously the rule did not match because the SOCKS5 request carried a synthetic address. The proxy now receives the name and resolves it itself.
+This happens when paired with AdGuard: it substitutes addresses, and the rule did not match. The proxy now reads the site name from the request itself and resolves it.
+
+If you use rules together with AdGuard, update.

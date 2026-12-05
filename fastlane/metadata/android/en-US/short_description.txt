@@ -1,1 +1,1 @@
-Local SOCKS5 proxy with automatic failover between your own upstreams
+Your own proxy on the phone: switches to backup when the main one fails
