@@ -44,6 +44,25 @@ TunnelBroker берёт это на себя. Телефон получает л
 | **Работает в фоне** | Уведомление с текущим прокси и кнопкой выключения. Автозапуск при открытии и после перезагрузки — две отдельные галки. |
 | **Закрывает паролем** | Если телефоном пользуются другие, поставьте логин и пароль: без них не подключиться. |
 
+<details>
+<summary>
+  <img src="fastlane/metadata/android/ru-RU/images/featureGraphic.png" width="640" alt="TunnelBroker — нажмите, чтобы увидеть скриншоты">
+  <br>
+  <sub>Скриншоты — нажмите, чтобы раскрыть</sub>
+</summary>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center"><img src="fastlane/metadata/android/ru-RU/images/phoneScreenshots/1.png" width="240" alt="Экран «Статус»: туннель включён"><br><sub><b>Статус</b><br>туннель включён,<br>оба прокси доступны</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/ru-RU/images/phoneScreenshots/2.png" width="240" alt="Экран «Прокси»: основной и резервный"><br><sub><b>Прокси</b><br>основной и резервный,<br>доступ по паролю</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/ru-RU/images/phoneScreenshots/3.png" width="240" alt="Экран «Правила»: правило по домену"><br><sub><b>Правила</b><br>домен — на конкретный<br>прокси</sub></td>
+  </tr>
+</table>
+
+</details>
+
 ## Чего оно не делает
 
 - **Не поднимает VPN.** Сеть у системы не забирает. Туннель видят только те приложения, которым вы сами прописали прокси.

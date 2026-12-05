@@ -44,6 +44,25 @@ TunnelBroker takes care of that. Your phone gets a local proxy at `127.0.0.1:108
 | **Runs in the background** | A notification with the current proxy and a stop button. Autostart on app launch and after reboot — two separate switches. |
 | **Locks with a password** | If other people use the phone, set a login and password: without them, nothing connects. |
 
+<details>
+<summary>
+  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" width="640" alt="TunnelBroker — click to see the screenshots">
+  <br>
+  <sub>Screenshots — click to expand</sub>
+</summary>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="Status screen: tunnel is on"><br><sub><b>Status</b><br>tunnel on,<br>both proxies reachable</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="240" alt="Proxies screen: primary and backup"><br><sub><b>Proxies</b><br>primary and backup,<br>password on the local proxy</sub></td>
+    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="Rules screen: a per-domain rule"><br><sub><b>Rules</b><br>a domain pinned<br>to one proxy</sub></td>
+  </tr>
+</table>
+
+</details>
+
 ## What it does not do
 
 - **No VPN.** It does not take the network away from the system. Only apps you pointed at the proxy see the tunnel.
