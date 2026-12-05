@@ -35,7 +35,9 @@ android {
         }
         if (signingProps.isNotEmpty()) {
             create("release") {
-                storeFile = file(signingProps.getProperty("storeFile"))
+                // rootProject.file: путь в keystore.properties считается от корня
+                // проекта, а не от app/ (иначе CI не находит keys/release.jks).
+                storeFile = rootProject.file(signingProps.getProperty("storeFile"))
                 storePassword = signingProps.getProperty("storePassword")
                 keyAlias = signingProps.getProperty("keyAlias")
                 keyPassword = signingProps.getProperty("keyPassword")
