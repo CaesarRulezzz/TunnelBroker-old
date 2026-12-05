@@ -1,5 +1,8 @@
 # TunnelBroker
 
+[![Release](https://img.shields.io/github/v/release/CaesarRulezzz/TunnelBroker)](https://github.com/CaesarRulezzz/TunnelBroker/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+
 Локальный SOCKS5-прокси для Android. Принимает соединения на `127.0.0.1:1080` и
 передаёт их во внешние SOCKS5-прокси с автоматическим переключением
 основной → резервный и маршрутизацией по домену и IP.
@@ -22,7 +25,8 @@
 
 ## Сборка
 
-Нужны JDK 17+, Android SDK с платформой **android-37** и build-tools 37.
+Нужны JDK 17+, Android SDK с платформой **android-37.0** (в `sdkmanager`
+именно такое имя, пакета `android-37` нет) и build-tools 37.0.0.
 
 ```bash
 export JAVA_HOME=/opt/android-studio/jbr
