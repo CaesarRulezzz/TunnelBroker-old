@@ -36,7 +36,8 @@ jobs:
             echo "Не нашёл versionName/versionCode в app/build.gradle.kts" >&2
             exit 1
           fi
-          if [ "v$name" != "${GITHUB_REF_NAME}" ]; then
+          # Проверка только для тега: при workflow_dispatch GITHUB_REF_NAME — имя ветки.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v$name" != "${GITHUB_REF_NAME}" ]; then
             echo "Тег ${GITHUB_REF_NAME} не совпадает с versionName $name" >&2
             exit 1
           fi
@@ -54,7 +55,9 @@ jobs:
       - name: Платформа и build-tools
         run: |
           set -euo pipefail
-          yes | sdkmanager --install "platforms;android-37" "build-tools;37.0.0" > /dev/null
+          # Имена пакетов версионированные: android-37 нет, есть android-37.0.
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Ключ подписи из секретов
         env:
@@ -96,14 +99,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag="v${{ steps.ver.outputs.name }}"
           notes="TunnelBroker ${{ steps.ver.outputs.name }}"
           changelog="fastlane/metadata/android/ru-RU/changelogs/${{ steps.ver.outputs.code }}.txt"
           if [ -f "$changelog" ]; then notes=$(cat "$changelog"); fi
-          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" \
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" \
               --title "TunnelBroker ${{ steps.ver.outputs.name }}" \
               --notes "$notes"
           fi
-          gh release upload "$GITHUB_REF_NAME" \
+          gh release upload "$tag" \
             "dist/tunnelbroker-${{ steps.ver.outputs.name }}.apk" dist/SHA256SUMS.txt \
             --clobber
