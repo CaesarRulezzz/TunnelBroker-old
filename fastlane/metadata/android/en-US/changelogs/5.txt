@@ -1,0 +1,3 @@
+Updated description and screenshots. The app itself is unchanged.
+
+New on the store page: a plain-language description, a feature banner, the app icon and three screenshots. Same features as in 1.0.3.
