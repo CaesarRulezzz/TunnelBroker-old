@@ -22,7 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      # v6.0.3+ умеет инициализировать SHA-256 репозиторий (PR #2439).
+      # С v4 checkout падает: "mismatched algorithms: client sha1; server sha256".
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
