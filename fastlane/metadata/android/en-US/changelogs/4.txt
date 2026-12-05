@@ -1,0 +1,3 @@
+The domain is taken from TLS SNI or the HTTP Host header when the client sends only an IP address.
+
+This fixes per-domain rules behind AdGuard in fake-IP mode: previously the rule did not match because the SOCKS5 request carried a synthetic address. The proxy now receives the name and resolves it itself.

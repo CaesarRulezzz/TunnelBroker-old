@@ -1,0 +1,1 @@
+Local SOCKS5 proxy with automatic failover between your own upstreams

@@ -13,5 +13,12 @@ keystore.properties
 *.keystore
 dist/
 
+# токен GitHub и прочие локальные секреты для публикации
+.secrets/
+.cache/
+
+# внутренние заметки и планы: в публичный репозиторий не едут
+docs/plans/
+
 # gradle user home на этой машине (~/.gradle read-only)
 .gradle-home/

@@ -1,0 +1,35 @@
+# Метаданные для официального индекса F-Droid.
+# Живут не здесь, а в gitlab.com/fdroid/fdroiddata, путь metadata/com.tunnelbroker.yml.
+# Этот файл — черновик: скопировать в форк fdroiddata и открыть MR.
+# Проверка перед MR: fdroid lint com.tunnelbroker && fdroid rewritemeta com.tunnelbroker
+#
+# Черновик 1.0.3 (versionCode 4). F-Droid собирает из исходников на теге и
+# подписывает своим ключом; подпись и APK на GitHub при этом разные — см.
+# docs/release.md.
+
+Categories:
+  - Connectivity
+License: GPL-3.0-or-later
+AuthorName: CaesarRulezzz
+WebSite: https://github.com/CaesarRulezzz/TunnelBroker
+SourceCode: https://github.com/CaesarRulezzz/TunnelBroker
+IssueTracker: https://github.com/CaesarRulezzz/TunnelBroker/issues
+Changelog: https://github.com/CaesarRulezzz/TunnelBroker/releases
+
+AutoName: TunnelBroker
+
+RepoType: git
+Repo: https://github.com/CaesarRulezzz/TunnelBroker
+
+Builds:
+  - versionName: 1.0.3
+    versionCode: 4
+    commit: v1.0.3
+    gradle:
+      - assembleRelease
+    output: app/build/outputs/apk/release/app-release-unsigned.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.3
+CurrentVersionCode: 4

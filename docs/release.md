@@ -1,65 +1,104 @@
 # Выпуск релиза
 
-Версия 1.0.2, `versionCode = 3` (1.0.1 с `versionCode = 2` — в дистрибутиве). Каждый следующий релиз — `versionCode + 1`.
+Версия 1.0.3, `versionCode = 4`. Каждый следующий релиз — `versionCode + 1`
+и `versionName` по схеме `X.Y.Z`.
+
+Распространение: исходники и релизные APK — на GitHub, дистрибуция — F-Droid
+(официальный индекс). Магазины RuStore/Google Play не используются.
 
 ## Ключ подписи
 
 | | |
 |---|---|
-| Файл ключа | `keys/tunnelbroker-release.jks` в корне проекта (исключён `.gitignore`, в git не едет) |
+| Файл ключа | `keys/tunnelbroker-release.jks` в корне проекта (исключён `.gitignore`) |
 | Alias | `tunnelbroker` |
 | Пароли и путь | `keystore.properties` в корне проекта (в `.gitignore`) |
 | Отпечаток SHA-256 | `05:B3:03:2D:D9:C9:6D:EB:8B:E2:22:E6:BF:43:CC:5A:62:25:34:E9:EA:E0:6A:5C:AA:CA:45:03:DD:7A:80:CB` |
 | Годен до | 2054-03-22 (10 000 дней) |
 
-**Потеря ключа = невозможность обновить приложение в обоих магазинах.** Сделай резервную копию
-`.jks` и `keystore.properties` минимум в двух местах (флешка + менеджер паролей). В репозиторий
-не коммитить: `.gitignore` их уже исключает.
+**Потеря ключа = невозможность обновить приложение по GitHub-каналу.** Сделай
+резервную копию `.jks` и `keystore.properties` минимум в двух местах
+(флешка + менеджер паролей). В репозиторий не коммитить: `.gitignore` их исключает.
 
-## Сборка
+Ключ F-Droid — отдельный. F-Droid собирает приложение из исходников и подписывает
+своим ключом; на ключ проекта он не претендует и в секреты его не просит.
+
+## Локальная сборка
 
 ```bash
 ./scripts/release.sh
 ```
 
-Скрипт собирает `assembleRelease` (R8 + shrinkResources), проверяет подпись через `apksigner` и
-кладёт файл в `dist/tunnelbroker-<версия>.apk`, печатая размер, sha256 и отпечаток ключа.
-Без `keystore.properties` APK останется неподписанным, и скрипт на этом упадёт.
+Скрипт собирает `assembleRelease` (R8 + shrinkResources), проверяет подпись через
+`apksigner` и кладёт файл в `dist/tunnelbroker-<версия>.apk`, печатая размер, sha256
+и отпечаток ключа. Без `keystore.properties` APK останется неподписанным, и скрипт
+на этом упадёт.
 
-## GitHub
+## GitHub: релиз из тега
 
-Что нужно один раз: аккаунт GitHub, публичный репозиторий и PAT (classic, scope `repo`).
+Релиз собирает CI, ключ подписи приходит из секретов репозитория — локальная машина
+в процессе не участвует.
+
+1. Поднять версию в `app/build.gradle.kts` (`versionCode + 1`, новый `versionName`).
+2. Добавить changelog `fastlane/metadata/android/ru-RU/changelogs/<versionCode>.txt`
+   (и `en-US/`), закоммитить.
+3. Поставить тег и запушить:
 
 ```bash
-GITHUB_TOKEN=... GITHUB_REPO=drako/TunnelBroker ./scripts/publish-github.sh
+git tag -a v1.0.4 -m "TunnelBroker 1.0.4"
+git push origin main --follow-tags
 ```
 
-Скрипт создаёт релиз `v<версия>` и прикрепляет APK. Страница проекта — `README.md`;
-политика конфиденциальности (`docs/store/`), если понадобится публичная ссылка, раздаётся
-через GitHub Pages из папки `docs/`: Settings → Pages → Source: `main`, `/docs`.
+Workflow `.github/workflows/release.yml` проверит, что тег совпадает с `versionName`,
+прогонит юнит-тесты, соберёт и подпишет APK, проверит подпись `apksigner` и
+прикрепит к релизу APK и `SHA256SUMS.txt`.
 
-## RuStore
+Один раз нужно завести секреты (Settings → Secrets and variables → Actions):
 
-Порядок важен, потому что **API публикует только обновления**: метод создания черновика
-требует, чтобы у приложения уже была хотя бы одна активная версия в консоли. Первая версия
-загружается вручную через [консоль RuStore](https://console.rustore.ru).
+| Секрет | Значение |
+|---|---|
+| `ANDROID_KEYSTORE_B64` | `base64 -w0 keys/tunnelbroker-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` из `keystore.properties` |
+| `ANDROID_KEY_ALIAS` | `keyAlias`, то есть `tunnelbroker` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` из `keystore.properties` |
 
-Что нужно:
+Компрометация аккаунта GitHub = компрометация ключа подписи. Включите 2FA и
+fine-grained токены; при подозрении на утечку ключ придётся менять, а приложение —
+перевыпускать под новым (обновление поверх старого станет невозможным).
 
-1. Аккаунт разработчика (самозанятый / ИП / юрлицо), приложение создаётся в консоли.
-2. Карточка: название и описания — `docs/store/listing.md`, иконка `docs/store/icon-512.png`
-   (512×512, PNG ≤ 3 МБ), скриншоты — `docs/screenshots/ru` и `en` (1080×1920).
-3. Ссылка на политику конфиденциальности — `docs/store/privacy.md` (нужен публичный URL,
-   см. GitHub Pages выше; в тексте осталась заглушка «укажите контактный адрес»).
-4. Декларация разрешений: приложение просит `INTERNET`, `ACCESS_NETWORK_STATE`,
-   `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`,
-   `RECEIVE_BOOT_COMPLETED`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` —
-   чувствительные описываются в консоли при первой загрузке.
-5. Для API-обновлений: в консоли «Компания → API RuStore» создать ключ (выбрать приложение
-   и методы загрузки/публикации), сохранить приватный ключ; понадобится `keyId`.
-   Авторизация: `POST https://public-api-m.rustore.ru/public/auth/` с `signature` =
-   SHA512withRSA от `keyId + timestamp`.
+Запасной путь без CI — `scripts/release.sh` плюс ручная загрузка APK в релиз.
 
-Модерация RuStore смотрит на VPN/прокси-приложения внимательно. В описании явно сказано, что
-своих прокси у приложения нет — пользователь подключает свои; это главный аргумент при вопросе
-модератора.
+## F-Droid
+
+Приёмка идёт через Merge Request в `gitlab.com/fdroid/fdroiddata`; срок — недели,
+иногда месяцы. Метаданные — `fdroiddata/com.tunnelbroker.yml` в этом репозитории
+(копия для MR, не рабочий файл индекса).
+
+Порядок:
+
+1. Убедиться, что сборка без `keystore.properties` даёт
+   `app/build/outputs/apk/release/app-release-unsigned.apk` — из неё F-Droid
+   собирает и подписывает сам.
+2. Форк `fdroiddata`, файл `metadata/com.tunnelbroker.yml`, затем
+   `fdroid lint com.tunnelbroker` и `fdroid rewritemeta com.tunnelbroker`.
+3. MR с описанием приложения. Тексты берутся из
+   `fastlane/metadata/android/` (F-Droid читает их из основного репозитория).
+
+`AutoUpdateMode: Version` + `UpdateCheckMode: Tags`: после приёмки F-Droid сам
+подхватывает новые теги `v*`.
+
+### Подписи разных каналов
+
+GitHub-APK подписан ключом проекта, F-Droid — своим. Это два разных приложения
+с точки зрения Android: перейти с одного на другой можно только переустановкой,
+настройки при этом теряются. Чтобы подпись совпадала, нужны воспроизводимые сборки
+(`Binaries:` в метаданных): F-Droid проверяет, что его сборка совпадает с
+приложенным APK, и раздаёт APK проекта. Это отдельная задача, не блокирующая
+первую публикацию.
+
+### Промежуточный канал
+
+Пока MR не принят, обновления можно раздавать через IzzyOnDroid
+(`gitlab.com/IzzyOnDroid/repo`) или через собственный репозиторий на GitHub Pages:
+`fdroid` собирает `index-v2.json` из `dist/`, клиент F-Droid подключает его по URL
+и обновляется без участия индекса.

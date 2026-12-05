@@ -10,6 +10,16 @@
 Скриншоты и тексты для магазинов — `docs/store/listing.md`,
 кадры — `docs/screenshots/ru/` и `docs/screenshots/en/`.
 
+## Установка
+
+- **GitHub Releases** — [последний APK](https://github.com/CaesarRulezzz/TunnelBroker/releases/latest),
+  собран и подписан из тега `v<версия>`.
+- **F-Droid** — после приёмки в официальный индекс: `com.tunnelbroker`.
+
+Подписи каналов разные: F-Droid собирает приложение из исходников и подписывает
+своим ключом, GitHub-сборка подписана ключом проекта. Переход между каналами —
+только через переустановку с потерей настроек. Выберите один.
+
 ## Сборка
 
 Нужны JDK 17+, Android SDK с платформой **android-37** и build-tools 37.
@@ -91,4 +101,6 @@ gradle :app:assembleRelease    # R8 + shrinkResources
   настройки батареи.
 - Тайминги failover захардкожены в `FailoverCfg`, экрана настроек нет.
 
-План и обоснование решений — `docs/plans/2026-11-01-tunnelbroker-mvp.md`.
+## Лицензия
+
+GPL-3.0-or-later, полный текст — `LICENSE`.
