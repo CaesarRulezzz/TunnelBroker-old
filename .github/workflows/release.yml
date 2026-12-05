@@ -78,11 +78,22 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$KEYSTORE_B64" ] || { echo "Нет секрета ANDROID_KEYSTORE_B64" >&2; exit 1; }
+          # Лишние пробелы и переводы строк при вставке в UI ломают пароль.
+          b64=$(printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n')
+          store=$(printf '%s' "$STORE_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')
+          alias=$(printf '%s' "$KEY_ALIAS" | tr -d ' \t\r\n')
+          keypass=$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')
+
+          # Диагностика без раскрытия значений: длины и хеш файла ключа.
+          echo "base64: ${#b64} символов, пароль: ${#store}, алиас: ${#alias} ('$alias')"
           mkdir -p keys
-          printf '%s' "$KEYSTORE_B64" | base64 -d > keys/release.jks
+          printf '%s' "$b64" | base64 -d > keys/release.jks
+          echo "sha256 ключа: $(sha256sum keys/release.jks | cut -d' ' -f1)"
+          keytool -list -keystore keys/release.jks -storepass "$store" > /dev/null \
+            || { echo "Пароль не подходит к ключу: сверьте ANDROID_KEYSTORE_PASSWORD" >&2; exit 1; }
           # printf, а не heredoc: пароль с $ или обратной кавычкой не должен раскрыться.
           printf 'storeFile=keys/release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+            "$store" "$alias" "$keypass" > keystore.properties
 
       - name: Тесты и релизная сборка
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
